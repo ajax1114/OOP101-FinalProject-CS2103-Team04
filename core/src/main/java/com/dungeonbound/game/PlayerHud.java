@@ -16,12 +16,14 @@ import com.badlogic.gdx.math.Rectangle;
  */
 public class PlayerHud {
     private static final Color BAR_BACK = new Color(0.10f, 0.06f, 0.05f, 0.95f);
+    private static final Color XP_COLOR = new Color(0.60f, 0.40f, 0.90f, 1f);
 
     private final BitmapFont font; // shared with Inventory; GameScreen disposes it
     private final Rectangle profileRect = new Rectangle();
     private final Rectangle hpRect = new Rectangle();
     private final Rectangle mpRect = new Rectangle();
     private final Rectangle moneyRect = new Rectangle();
+    private final Rectangle xpRect = new Rectangle();
     private float s = 1f; // HUD scale
 
     public PlayerHud(BitmapFont font) {
@@ -42,12 +44,15 @@ public class PlayerHud {
 
         float barX = profileRect.x + size + 8f * s;
         float barW = 150f * s;
-        float barH = 16f * s;
-        float gap = 6f * s;
+        float barH = 14f * s;
+        float xpH = 12f * s;
+        float gap = 3f * s;
         float top = profileRect.y + size;
-        hpRect.set(barX, top - 2f * s - barH, barW, barH);
+        // four rows that all fit inside the profile picture's height: HP, MP, XP, money
+        hpRect.set(barX, top - barH, barW, barH);
         mpRect.set(barX, hpRect.y - gap - barH, barW, barH);
-        moneyRect.set(barX, mpRect.y - gap - 18f * s, barW, 18f * s);
+        xpRect.set(barX, mpRect.y - gap - xpH, barW, xpH);
+        moneyRect.set(barX, profileRect.y, barW, xpRect.y - gap - profileRect.y);
     }
 
     public void render(ShapeRenderer shape, SpriteBatch batch, Player player) {
@@ -55,15 +60,22 @@ public class PlayerHud {
             player.getMp(), player.getMaxMp(), player.getPesos());
     }
 
-    /** Draws the profile picture, the HP / MP bars and the money. */
     public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
                        int hp, int maxHp, int mp, int maxMp, int pesos) {
+        render(shape, batch, portrait, hp, maxHp, mp, maxMp, pesos, 1, 0, 100);
+    }
+
+    /** Draws the profile picture, the HP / MP / XP bars, the player level and the money. */
+    public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
+                       int hp, int maxHp, int mp, int maxMp, int pesos,
+                       int level, int xp, int xpToNext) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shape.begin(ShapeRenderer.ShapeType.Filled);
         HudStyle.box(shape, profileRect.x, profileRect.y, profileRect.width, profileRect.height,
             3f * s, HudStyle.WOOD_LIGHT, HudStyle.PANEL_DARK);
         drawBar(shape, hpRect, hp / (float) maxHp, HudStyle.HP);
         drawBar(shape, mpRect, mp / (float) maxMp, HudStyle.MP);
+        drawBar(shape, xpRect, xp / (float) Math.max(1, xpToNext), XP_COLOR);
         shape.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
 
@@ -72,13 +84,17 @@ public class PlayerHud {
         batch.draw(portrait, profileRect.x + pad, profileRect.y + pad,
             profileRect.width - 2f * pad, profileRect.height - 2f * pad);
 
-        HudStyle.setPx(font, 11f * s);
+        HudStyle.setPx(font, 10f * s);
         HudStyle.drawCenteredShadow(batch, font, "HP " + hp + "/" + maxHp,
             hpRect.x + hpRect.width / 2f, hpRect.y + hpRect.height / 2f, Math.max(1f, s));
         HudStyle.drawCenteredShadow(batch, font, "MP " + mp + "/" + maxMp,
             mpRect.x + mpRect.width / 2f, mpRect.y + mpRect.height / 2f, Math.max(1f, s));
 
-        HudStyle.setPx(font, 16f * s);
+        HudStyle.setPx(font, 9f * s);
+        HudStyle.drawCenteredShadow(batch, font, "Lv " + level + "   " + xp + "/" + xpToNext + " XP",
+            xpRect.x + xpRect.width / 2f, xpRect.y + xpRect.height / 2f, Math.max(1f, s));
+
+        HudStyle.setPx(font, 14f * s);
         HudStyle.drawLeft(batch, font, "\u20B1 " + pesos,
             moneyRect.x + 2f * s, moneyRect.y + moneyRect.height / 2f, HudStyle.GOLD);
         batch.end();

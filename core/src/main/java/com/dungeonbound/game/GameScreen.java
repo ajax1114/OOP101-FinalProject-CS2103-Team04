@@ -45,22 +45,36 @@ public class GameScreen implements Screen {
     private static final float VIEW_W = 960f;
     private static final float VIEW_H = 640f;
 
-    private static final String[] TYPES = {"Tiyanak", "Aswang", "Tikbalang", "Manananggal", "Kapre"};
-    private static final String[] KEYS = {"tiyanak", "aswang", "tikbalang", "manananggal", "kapre"};
+    // ---- boss fights: Tiyanak first, then Manananggal, Kapre and finally Tikbalang ----
+    private static final String[] TYPES = {"Tiyanak", "Manananggal", "Kapre", "Tikbalang"};
+    private static final String[] KEYS = {"tiyanak", "manananggal", "kapre", "tikbalang"};
+    /** The boss rooms {tileX, tileY, width, height}. The room of the current boss is tinted gold. */
     private static final int[][] AREAS = {
-        {10, 7, 20, 15},   // smallest starting chamber
-        {25, 6, 17, 7},    // upper hall (main connected room only)
-        {21, 19, 22, 15},  // west middle chamber
-        {34, 19, 35, 12},  // east middle chamber
-        {20, 30, 49, 16}   // large lower chamber
+        {22, 20, 11, 9},   // Tiyanak room
+        {34, 18, 21, 12},  // Manananggal room
+        {21, 30, 24, 17},  // Kapre room
+        {47, 30, 22, 17}   // Tikbalang room
     };
-    private static final int[][] SPAWNS = {{15, 15}, {39, 10}, {28, 25}, {50, 24}, {34, 38}};
-    private static final int[][][] ENEMY_SPAWNS = {
-        {{12, 11}, {17, 12}, {17, 18}},
-        {{27, 9}, {38, 8}, {40, 10}, {33, 9}},   // all 4 in main connected upper hall
-        {{24, 24}, {28, 23}, {30, 24}},
-        {{39, 24}, {45, 22}, {48, 25}, {42, 26}},
-        {{25, 36}, {34, 40}, {39, 35}, {54, 40}, {63, 36}}
+    private static final int[] PLAYER_START = {15, 15};                       // upper-left room
+    private static final int[][] BOSS_SPAWNS = {{27, 24}, {44, 25}, {32, 40}, {58, 40}};
+    private static final float[] BOSS_HP = {220f, 300f, 400f, 360f};
+    private static final float[] BOSS_DAMAGE = {10f, 12f, 15f, 13f};          // damage to the player per hit
+    private static final float[] BOSS_SIZE = {56f, 92f, 118f, 96f};           // drawn size in pixels
+    private static final float[] BOSS_REACH = {40f, 54f, 62f, 56f};           // how close a boss must be to hit
+    private static final float[] BOSS_SPEED = {1.15f, 1.0f, 0.9f, 1.3f};     // 1 = normal enemy speed
+    private static final float BOSS_HEAL = 40f;                               // HP given back when a boss falls
+
+    // ---- small creatures (head only). They wake up when the player comes near their spot ----
+    private static final String[] SMALL_KEYS = {"balbal", "berberoka", "amalanhig"};
+    private static final float SMALL_TRIGGER = 150f;                          // wake-up distance in pixels
+    private static final int WITH_BOSS_STAGE = 1;                             // Manananggal brings his own small creatures
+    /** {tileX, tileY, type (index in SMALL_KEYS), room}; room -1 = upper hall, 0..3 = room of that boss stage. */
+    private static final int[][] SMALL_SPAWNS = {
+        {31, 10, 2, -1}, {34, 9, 0, -1}, {37, 11, 1, -1},      // upper hall
+        {28, 23, 0, 0}, {30, 22, 0, 0},                        // Tiyanak room
+        {41, 21, 1, 1}, {43, 22, 2, 1}, {41, 24, 0, 1},        // Manananggal room (appear with the boss)
+        {37, 35, 2, 2}, {41, 34, 1, 2}, {39, 37, 2, 2},        // Kapre room
+        {57, 34, 0, 3}, {59, 35, 1, 3}, {61, 36, 2, 3}         // Tikbalang room
     };
 
     private static class Tile {
@@ -99,12 +113,25 @@ public class GameScreen implements Screen {
         String action = "walk";
         boolean alerted = false;
         float alertTime = 0f;
+        boolean boss = false;
+        String name = "";
+        float size = 48f;        // drawn size in pixels
+        float damage = 9f;       // damage to the player per hit
+        float speed = 1f;        // 1 = normal enemy speed
+        float reach = 34f;       // how close it must be to hit the player
+        float appear = 0f;       // appear effect: time passed
+        float appearTime = 0f;   // appear effect: total time (0 = no effect)
 
         Enemy(String type, float x, float y) {
             this.type = type;
             this.x = x;
             this.y = y;
-            this.maxHp = this.hp = type.equals("kapre") ? 145f : 85f;
+            this.maxHp = this.hp = 85f;
+        }
+
+        /** True while the enemy is still fading in. It cannot hurt anyone or be hurt yet. */
+        boolean isAppearing() {
+            return appear < appearTime;
         }
     }
 
@@ -139,8 +166,8 @@ public class GameScreen implements Screen {
     private TextureRegion[] doorFrames;
     private final List<Door> doors = new ArrayList<>();
     private final List<Enemy> enemies = new ArrayList<>();
-    private final List<String> pendingEnemyReinforcements = new ArrayList<>();
-    private final List<String> defeatedThisLevel = new ArrayList<>();
+    private final Map<String, TextureRegion[][]> smallAnims = new HashMap<>(); // type -> {walk, attack, die}
+    private final boolean[] smallSpawned = new boolean[SMALL_SPAWNS.length];
     private final Map<String, TextureRegion[]> playerFrames = new HashMap<>();
     private final Map<String, TextureRegion[]> enemyAnimCache = new HashMap<>();
     private final Random random = new Random(412);
@@ -149,7 +176,6 @@ public class GameScreen implements Screen {
     private int facing = 3; // 0 up, 1 down, 2 left, 3 right
     private float playerHp = 100f;
     private int level = 0;
-    private int reinforcementsInCurrentLevel = 0;
     private float cameraX, cameraY, zoom = 1.0f;
     private float playerHurtTime = 0f;
     private float attackCooldown = 0f;
@@ -179,8 +205,27 @@ public class GameScreen implements Screen {
     private TextureRegion portrait;     // face shown in the profile picture
     private float playerMp = 50f;
     private final float playerMaxMp = 50f;
-    private int pesos = 100;            // money, shown as the peso sign in the HUD
+    private static final int START_PESOS = 100;
+    private int pesos = START_PESOS;            // money, shown as the peso sign in the HUD
     private float fireCooldown = 0f;
+
+    // ---- XP and level (rewards for defeating enemies) ----
+    private int playerLevel = 1;
+    private int playerXp = 0;
+    private float levelUpTime = 0f;                                  // "LEVEL UP!" message timer
+    private final List<FloatText> floatTexts = new ArrayList<>();   // "+20 XP +P20" pop-ups above defeated enemies
+
+    private static class FloatText {
+        final float x, y;   // y = dungeon coordinates (grows downward)
+        final String text;
+        float time = 0f;
+
+        FloatText(float x, float y, String text) {
+            this.x = x;
+            this.y = y;
+            this.text = text;
+        }
+    }
     private float aimX = 1f, aimY = 0f; // direction the next fireball flies (y grows downward)
 
     /** Tells the fireballs about walls and enemies. */
@@ -193,8 +238,8 @@ public class GameScreen implements Screen {
         @Override
         public boolean hitEnemy(float x, float y) {
             for (Enemy e : enemies) {
-                if (e.dead || e.dying) continue;
-                if (Math.hypot(e.x - x, e.y - y) < 20.0) {
+                if (e.dead || e.dying || e.isAppearing()) continue;
+                if (Math.hypot(e.x - x, e.y - y) < 20.0 + (e.boss ? 12.0 : 0.0)) {
                     damageEnemy(e, FIRE_DAMAGE);
                     return true;
                 }
@@ -399,7 +444,40 @@ public class GameScreen implements Screen {
         return regions;
     }
 
+    private boolean isSmallType(String type) {
+        for (String k : SMALL_KEYS) {
+            if (k.equals(type)) return true;
+        }
+        return false;
+    }
+
+    /** Each small creature has one picture sheet: row 1 = walk (4), row 2 = attack (3), row 3 = die (4); frames are 32x32. */
+    private TextureRegion[][] smallAnimations(String type) {
+        TextureRegion[][] cached = smallAnims.get(type);
+        if (cached != null) return cached;
+        Texture tex = getTex("enemies/small/" + type + ".png");
+        int[] counts = {4, 3, 4};
+        TextureRegion[][] out = new TextureRegion[3][];
+        for (int row = 0; row < 3; row++) {
+            out[row] = new TextureRegion[counts[row]];
+            for (int i = 0; i < counts[row]; i++) {
+                out[row][i] = new TextureRegion(tex, i * 32, row * 32, 32, 32);
+            }
+        }
+        smallAnims.put(type, out);
+        return out;
+    }
+
     private void loadEnemyAnimations(Enemy e) {
+        if (isSmallType(e.type)) {
+            TextureRegion[][] a = smallAnimations(e.type);
+            e.walkR = a[0];
+            e.walkL = a[0];   // the faces look at you, so left = right (the draw code mirrors it)
+            e.attackR = a[1];
+            e.attackL = a[1];
+            e.die = a[2];
+            return;
+        }
         e.walkR = getEnemyStrip(e.type, "walkR");
         e.walkL = getEnemyStrip(e.type, "walkL");
         e.attackR = getEnemyStrip(e.type, "attackR");
@@ -409,72 +487,70 @@ public class GameScreen implements Screen {
         if (e.attackL == null) e.attackL = e.attackR;
     }
 
+    /** Starts (or restarts) the game: the player stands in the first room and only the Tiyanak boss is waiting. */
     private void beginLevel(int n) {
         level = n;
         if (fireballs != null) fireballs.clear();
         enemies.clear();
-        defeatedThisLevel.clear();
+        for (int i = 0; i < smallSpawned.length; i++) smallSpawned[i] = false;
         for (Door d : doors) {
             d.open = 0f;
             d.opening = false;
         }
-        int[] playerStart = nearestWalkable(SPAWNS[level][0], SPAWNS[level][1]);
+        int[] playerStart = nearestWalkable(PLAYER_START[0], PLAYER_START[1]);
         px = playerStart[0] * TILE + 8f;
         py = playerStart[1] * TILE + 8f;
 
-        for (int[] p : ENEMY_SPAWNS[level]) {
-            spawnEnemy(KEYS[level], p[0], p[1], false);
-        }
-        reinforcementsInCurrentLevel = pendingEnemyReinforcements.size();
-        for (String type : pendingEnemyReinforcements) {
-            spawnEnemy(type, -1, -1, true);
-        }
-        pendingEnemyReinforcements.clear();
-        stageBanner = 2.3f;
+        spawnBoss(level, false);
+        stageBanner = 2.6f;
         gameOver = false;
         updateCamera(true);
     }
 
-    private void spawnEnemy(String type, int preferredX, int preferredY, boolean reinforcement) {
-        int sx = -1, sy = -1;
-        if (!reinforcement) {
-            int[] safe = nearestWalkable(preferredX, preferredY, 7f);
-            sx = safe[0];
-            sy = safe[1];
-        } else {
-            int[] area = AREAS[level];
-            int minX = Math.max(0, area[0]);
-            int maxX = Math.min(mapWidth - 1, area[0] + area[2]);
-            int minY = Math.max(0, area[1]);
-            int maxY = Math.min(mapHeight - 1, area[1] + area[3]);
-            for (int attempt = 0; attempt < 700; attempt++) {
-                int x = minX + random.nextInt(Math.max(1, maxX - minX + 1));
-                int y = minY + random.nextInt(Math.max(1, maxY - minY + 1));
-                float wx = x * TILE + 8f;
-                float wy = y * TILE + 8f;
-                if (!canStand(wx, wy, 7f) || Math.hypot(wx - px, wy - py) < 100.0) continue;
-                boolean crowded = false;
-                for (Enemy other : enemies) {
-                    if (Math.hypot(wx - other.x, wy - other.y) < 48.0) {
-                        crowded = true;
-                        break;
-                    }
-                }
-                if (!crowded) {
-                    sx = x;
-                    sy = y;
-                    break;
-                }
-            }
-            if (sx < 0) {
-                int[] safe = nearestWalkable(SPAWNS[level][0] + 3, SPAWNS[level][1] + 3, 7f);
-                sx = safe[0];
-                sy = safe[1];
-            }
+    /** Puts the boss of this stage in its room. withEffect = it fades in (used when the previous boss was beaten). */
+    private void spawnBoss(int stage, boolean withEffect) {
+        int[] safe = nearestWalkable(BOSS_SPAWNS[stage][0], BOSS_SPAWNS[stage][1], 7f);
+        Enemy boss = new Enemy(KEYS[stage], safe[0] * TILE + 8f, safe[1] * TILE + 8f);
+        boss.boss = true;
+        boss.name = TYPES[stage];
+        boss.maxHp = boss.hp = BOSS_HP[stage];
+        boss.damage = BOSS_DAMAGE[stage];
+        boss.size = BOSS_SIZE[stage];
+        boss.reach = BOSS_REACH[stage];
+        boss.speed = BOSS_SPEED[stage];
+        loadEnemyAnimations(boss);
+        if (withEffect) {
+            boss.appearTime = 1.2f;
+            AudioManager.getInstance().playEnemyAlert();
         }
-        Enemy enemy = new Enemy(type, sx * TILE + 8f, sy * TILE + 8f);
-        loadEnemyAnimations(enemy);
-        enemies.add(enemy);
+        enemies.add(boss);
+    }
+
+    /** Wakes up one small creature at its spot (SMALL_SPAWNS[index]). */
+    private void spawnSmall(int index) {
+        int[] sp = SMALL_SPAWNS[index];
+        smallSpawned[index] = true;
+        int[] safe = nearestWalkable(sp[0], sp[1], 7f);
+        String type = SMALL_KEYS[sp[2]];
+        Enemy e = new Enemy(type, safe[0] * TILE + 8f, safe[1] * TILE + 8f);
+        e.name = type;
+        e.maxHp = e.hp = type.equals("berberoka") ? 55f : (type.equals("amalanhig") ? 46f : 38f);
+        e.damage = 6f;
+        e.size = 30f;
+        e.speed = 1.25f;
+        e.reach = 22f;
+        e.appearTime = 0.5f;
+        e.alerted = true;      // they go straight for the player
+        e.alertTime = 0.4f;
+        loadEnemyAnimations(e);
+        enemies.add(e);
+    }
+
+    /** Wakes up all small creatures that belong to a boss room at once (the Manananggal's three). */
+    private void spawnStageSmalls(int stage) {
+        for (int i = 0; i < SMALL_SPAWNS.length; i++) {
+            if (SMALL_SPAWNS[i][3] == stage && !smallSpawned[i]) spawnSmall(i);
+        }
     }
 
     private boolean inDoor(float x, float y) {
@@ -510,13 +586,12 @@ public class GameScreen implements Screen {
     }
 
     private int[] nearestWalkable(int tx, int ty, float radius) {
-        int[] area = AREAS[level];
         int bestX = tx, bestY = ty;
         double best = Double.MAX_VALUE;
-        int minX = Math.max(0, area[0]);
-        int maxX = Math.min(mapWidth - 1, area[0] + area[2]);
-        int minY = Math.max(0, area[1]);
-        int maxY = Math.min(mapHeight - 1, area[1] + area[3]);
+        int minX = Math.max(0, tx - 12);
+        int maxX = Math.min(mapWidth - 1, tx + 12);
+        int minY = Math.max(0, ty - 12);
+        int maxY = Math.min(mapHeight - 1, ty + 12);
         for (int y = minY; y <= maxY; y++) {
             for (int x = minX; x <= maxX; x++) {
                 float cx = x * TILE + 8f;
@@ -569,12 +644,14 @@ public class GameScreen implements Screen {
                 return;
             }
             if (Gdx.input.isKeyJustPressed(Keys.R)) {
-                pendingEnemyReinforcements.clear();
-                defeatedThisLevel.clear();
-                reinforcementsInCurrentLevel = 0;
                 playerHp = 100f;
                 playerMp = playerMaxMp;
                 fireCooldown = 0f;
+                playerLevel = 1;
+                playerXp = 0;
+                pesos = START_PESOS;
+                levelUpTime = 0f;
+                floatTexts.clear();
                 fireballs.clear();
                 gameWon = false;
                 gameOver = false;
@@ -599,13 +676,19 @@ public class GameScreen implements Screen {
             setZoom(zoom / 1.12f);
         }
 
-        if (inventory.isOpen()) { // the game waits while the inventory is open
+        if (inventory.isOpen()) { // pause gameplay while the inventory panel is open
             buttons.pollSword();   // throw away taps made on the buttons meanwhile
             buttons.pollFire();
             return;
         }
 
         if (stageBanner > 0f) stageBanner = Math.max(0f, stageBanner - dt);
+        if (levelUpTime > 0f) levelUpTime = Math.max(0f, levelUpTime - dt);
+        for (int i = floatTexts.size() - 1; i >= 0; i--) {
+            FloatText ft = floatTexts.get(i);
+            ft.time += dt;
+            if (ft.time > 1.4f) floatTexts.remove(i);
+        }
         if (playerHurtTime > 0f) playerHurtTime = Math.max(0f, playerHurtTime - dt);
         if (attackCooldown > 0f) attackCooldown = Math.max(0f, attackCooldown - dt);
         if (playerAttackTime > 0f) playerAttackTime = Math.max(0f, playerAttackTime - dt);
@@ -672,7 +755,7 @@ public class GameScreen implements Screen {
             playerAttackTime = 0.42f;
             AudioManager.getInstance().playSwordSwing();
             for (Enemy e : enemies) {
-                if (!e.dead && !e.dying && Math.hypot(e.x - px, e.y - py) < 57.0) {
+                if (!e.dead && !e.dying && !e.isAppearing() && Math.hypot(e.x - px, e.y - py) < 57.0 + (e.boss ? 20.0 : 0.0)) {
                     damageEnemy(e, 42f);
                 }
             }
@@ -710,10 +793,22 @@ public class GameScreen implements Screen {
             }
         }
 
+        // small creatures wake up when the player comes near their spot
+        for (int i = 0; i < SMALL_SPAWNS.length; i++) {
+            if (smallSpawned[i] || SMALL_SPAWNS[i][3] == WITH_BOSS_STAGE) continue; // those come with their boss
+            float sx = SMALL_SPAWNS[i][0] * TILE + 8f;
+            float sy = SMALL_SPAWNS[i][1] * TILE + 8f;
+            if (Math.hypot(px - sx, py - sy) < SMALL_TRIGGER) spawnSmall(i);
+        }
+
         float enemySpeed = 0.72f * 60f * dt;
         for (Enemy e : enemies) {
             if (e.dead) continue;
             e.animTime += dt;
+            if (e.isAppearing()) {
+                e.appear += dt;
+                continue;
+            }
             if (e.hitFlash > 0f) e.hitFlash = Math.max(0f, e.hitFlash - dt);
             if (e.attackCooldown > 0f) e.attackCooldown = Math.max(0f, e.attackCooldown - dt);
 
@@ -727,7 +822,7 @@ public class GameScreen implements Screen {
             }
 
             double dist = Math.hypot(px - e.x, py - e.y);
-            if (!e.alerted && dist < 190.0) {
+            if (!e.alerted && dist < (e.boss ? 215.0 : 190.0)) {
                 e.alerted = true;
                 e.alertTime = 2.0f;
                 AudioManager.getInstance().playEnemyAlert();
@@ -736,15 +831,16 @@ public class GameScreen implements Screen {
                 e.alertTime = Math.max(0f, e.alertTime - dt);
                 e.action = "walk";
                 e.facingLeft = px < e.x;
-            } else if (e.alerted && dist < 230.0) {
+            } else if (e.alerted && dist < (e.boss ? 320.0 : 230.0)) {
                 e.facingLeft = px < e.x;
-                double attackRange = e.type.equals("tiyanak") ? 22.0 : 34.0;
+                double attackRange = e.reach;
                 if (dist > attackRange) {
                     e.action = "walk";
                     float vx = (px - e.x) / (float) dist;
                     float vy = (py - e.y) / (float) dist;
-                    float nx = e.x + vx * enemySpeed;
-                    float ny = e.y + vy * enemySpeed;
+                    float step = enemySpeed * e.speed;
+                    float nx = e.x + vx * step;
+                    float ny = e.y + vy * step;
                     if (canStand(nx, ny, 7f)) {
                         // Full diagonal move is clear
                         e.x = nx;
@@ -765,7 +861,7 @@ public class GameScreen implements Screen {
                 } else {
                     e.action = "attack";
                     if (e.attackCooldown <= 0f) {
-                        playerHp -= e.type.equals("kapre") ? 13f : 9f;
+                        playerHp -= e.damage;
                         e.attackCooldown = 58f / 60f;
                         playerHurtTime = 12f / 60f;
                         AudioManager.getInstance().playPlayerHurt();
@@ -784,12 +880,21 @@ public class GameScreen implements Screen {
             }
         }
 
+        boolean bossDown = false;
+        for (Enemy e : enemies) {
+            if (e.dead && e.boss) bossDown = true;
+        }
         enemies.removeIf(e -> e.dead);
-        if (!gameOver && enemies.isEmpty()) {
+        if (bossDown && !gameOver) {
+            // reward: some HP back and full MP, then the next boss appears
+            playerHp = Math.min(100f, playerHp + BOSS_HEAL);
+            playerMp = playerMaxMp;
             if (level < TYPES.length - 1) {
-                pendingEnemyReinforcements.addAll(defeatedThisLevel);
+                level++;
                 AudioManager.getInstance().playLevelUp();
-                beginLevel(level + 1);
+                spawnBoss(level, true);
+                if (level == WITH_BOSS_STAGE) spawnStageSmalls(level);
+                stageBanner = 2.8f;
             } else {
                 gameWon = true;
                 if (!victorySoundPlayed) {
@@ -802,6 +907,36 @@ public class GameScreen implements Screen {
         updateCamera(false);
     }
 
+    /** XP and pesos for defeating this enemy: small creatures 20, Tiyanak 50, Manananggal 70, Tikbalang 100, Kapre 120. */
+    private int rewardFor(Enemy e) {
+        if (!e.boss) return 20;
+        switch (e.type) {
+            case "tiyanak": return 50;
+            case "manananggal": return 70;
+            case "tikbalang": return 100;
+            case "kapre": return 120;
+            default: return 20;
+        }
+    }
+
+    /** XP needed to go from this level to the next one. */
+    private int xpToNext(int lvl) {
+        return 50 + 50 * lvl;   // level 1 -> 2: 100, 2 -> 3: 150, 3 -> 4: 200 ...
+    }
+
+    private void giveReward(Enemy e) {
+        int amount = rewardFor(e);
+        pesos += amount;
+        playerXp += amount;
+        floatTexts.add(new FloatText(e.x, e.y - e.size * 0.9f, "+" + amount + " XP  +\u20B1" + amount));
+        while (playerXp >= xpToNext(playerLevel)) {
+            playerXp -= xpToNext(playerLevel);
+            playerLevel++;
+            levelUpTime = 2.5f;
+            AudioManager.getInstance().playLevelUp();
+        }
+    }
+
     /** Hurts an enemy (sword or fireball). When its HP is gone it starts dying. */
     private void damageEnemy(Enemy e, float damage) {
         e.hp -= damage;
@@ -810,8 +945,8 @@ public class GameScreen implements Screen {
             e.dying = true;
             e.deathTime = 0f;
             e.action = "die";
-            defeatedThisLevel.add(e.type);
-            WikiProgress.unlock(e.type);
+            if (e.boss) WikiProgress.unlock(e.type);
+            giveReward(e);
             AudioManager.getInstance().playEnemyDie();
         } else {
             AudioManager.getInstance().playEnemyHit();
@@ -925,7 +1060,8 @@ public class GameScreen implements Screen {
             else anim = flip ? e.walkL : e.walkR;
 
             TextureRegion im = getAnimFrame(anim, e.dying ? e.deathTime : e.animTime, e.dying ? 13f : 11f);
-            float size = e.type.equals("kapre") ? 58f : (e.type.equals("tiyanak") ? 26f : 48f);
+            float size = e.size;
+            float fade = e.isAppearing() ? e.appear / e.appearTime : 1f; // fade-in while appearing
             float drawW = size;
             float drawH = size;
             if (im != null) {
@@ -934,8 +1070,10 @@ public class GameScreen implements Screen {
             }
             if (e.hitFlash > 0f && !e.dying) {
                 batch.setColor(1f, 0.7f, 0.7f, 1f);
+            } else if (fade < 1f) {
+                batch.setColor(1f, 1f, 1f, fade);
             }
-            float dy = toWorldY(e.y - drawH + 7f, drawH);
+            float dy = toWorldY(e.y - drawH + 7f, drawH) - (1f - fade) * 10f; // rises up while appearing
             if (im != null) {
                 boolean mirror = flip && (anim == e.walkR || anim == e.attackR);
                 float dx = e.x - drawW / 2f;
@@ -947,8 +1085,8 @@ public class GameScreen implements Screen {
             }
             batch.setColor(Color.WHITE);
 
-            if (!e.dying) {
-                float barW = e.type.equals("tiyanak") ? 22f : 38f;
+            if (!e.dying && !e.isAppearing()) {
+                float barW = e.size * (e.boss ? 0.55f : 0.9f);
                 float barX = e.x - barW / 2f;
                 float barY = dy + drawH + 2f;
                 drawRect(barX, barY, barW, 5f, new Color(25f / 255f, 15f / 255f, 15f / 255f, 1f));
@@ -975,6 +1113,13 @@ public class GameScreen implements Screen {
             batch.setColor(Color.WHITE);
         }
 
+        for (FloatText ft : floatTexts) {
+            float a = Math.max(0f, 1f - ft.time / 1.4f);
+            HudStyle.setPx(uiFont, 12f);
+            HudStyle.drawCentered(batch, uiFont, ft.text, ft.x, worldHeight - ft.y + ft.time * 22f,
+                new Color(1f, 0.86f, 0.40f, a));
+        }
+
         fireballs.render(batch, worldHeight);
 
         batch.end();
@@ -993,7 +1138,8 @@ public class GameScreen implements Screen {
         joystick.render(shape);                                              // bottom left
         buttons.render(shape, batch, attackCooldown > 0f, fireCooldown / FIRE_COOLDOWN); // bottom right
         playerHud.render(shape, batch, portrait, Math.round(playerHp), 100,
-            Math.round(playerMp), Math.round(playerMaxMp), pesos);           // upper left
+            Math.round(playerMp), Math.round(playerMaxMp), pesos,
+            playerLevel, playerXp, xpToNext(playerLevel));                   // upper left
         inventory.render(shape, batch, hw, hh);                              // bag icon below the profile
 
         batch.begin();
@@ -1013,13 +1159,13 @@ public class GameScreen implements Screen {
         drawRect(panelX, panelY, panelW, panelH, new Color(12f / 255f, 10f / 255f, 12f / 255f, 200f / 255f));
 
         hudFont.setColor(new Color(1f, 225f / 255f, 180f / 255f, 1f));
-        hudFont.draw(batch, "MGA NILALANG  •  LEVEL " + (level + 1) + " / 5  •  " + TYPES[level], panelX + 12f, top - 10f);
+        hudFont.draw(batch, "MGA NILALANG  •  BOSS " + (level + 1) + " / 4  •  " + TYPES[level], panelX + 12f, top - 10f);
 
         hudFont.setColor(Color.WHITE);
         hudFont.draw(batch, "Enemies: " + enemies.size(), panelX + 12f, top - 32f);
 
         hudFont.setColor(new Color(230f / 255f, 205f / 255f, 150f / 255f, 1f));
-        hudFont.draw(batch, "Returning hostile reinforcements: " + reinforcementsInCurrentLevel, panelX + 12f, top - 54f);
+        hudFont.draw(batch, "Small creatures wake up when you get close", panelX + 12f, top - 54f);
 
         smallFont.setColor(new Color(245f / 255f, 235f / 255f, 215f / 255f, 1f));
         smallFont.draw(batch, "WASD / Joystick: Move   SPACE: Attack   F: Fireball   E: Door", panelX + 12f, top - 78f);
@@ -1030,12 +1176,35 @@ public class GameScreen implements Screen {
         float hh = hudViewport.getWorldHeight();
         float hw = hudViewport.getWorldWidth();
 
+        // boss health bar (top centre) once the boss is awake or close
+        for (Enemy e : enemies) {
+            if (!e.boss || e.dead || e.isAppearing()) continue;
+            if (!e.alerted && Math.hypot(px - e.x, py - e.y) > 330.0) continue;
+            float bw = 380f;
+            float bx = (hw - bw) / 2f;
+            float by = hh - 44f;
+            drawRect(bx - 3f, by - 3f, bw + 6f, 20f, new Color(0f, 0f, 0f, 200f / 255f));
+            drawRect(bx, by, bw * Math.max(0f, e.hp / e.maxHp), 14f, new Color(190f / 255f, 45f / 255f, 38f / 255f, 1f));
+            String bossName = e.name.toUpperCase(Locale.ROOT);
+            hudFont.setColor(new Color(1f, 222f / 255f, 160f / 255f, 1f));
+            layout.setText(hudFont, bossName);
+            hudFont.draw(batch, bossName, (hw - layout.width) / 2f, hh - 10f);
+        }
+
         if (stageBanner > 0f) {
-            drawRect(hw / 2f - 170f, hh - 110f, 340f, 62f, new Color(0f, 0f, 0f, 175f / 255f));
-            String bMsg = "LEVEL " + (level + 1) + " — " + TYPES[level].toUpperCase(Locale.ROOT);
+            drawRect(hw / 2f - 170f, hh - 118f, 340f, 56f, new Color(0f, 0f, 0f, 175f / 255f));
+            String bMsg = "BOSS " + (level + 1) + " — " + TYPES[level].toUpperCase(Locale.ROOT);
             bannerFont.setColor(new Color(1f, 222f / 255f, 160f / 255f, 1f));
             layout.setText(bannerFont, bMsg);
-            bannerFont.draw(batch, bMsg, (hw - layout.width) / 2f, hh - 70f);
+            bannerFont.draw(batch, bMsg, (hw - layout.width) / 2f, hh - 78f);
+        }
+
+        if (levelUpTime > 0f) {
+            drawRect(hw / 2f - 150f, hh - 176f, 300f, 46f, new Color(0f, 0f, 0f, 175f / 255f));
+            String up = "LEVEL UP!  Lv " + playerLevel;
+            bannerFont.setColor(new Color(0.78f, 0.62f, 1f, 1f));
+            layout.setText(bannerFont, up);
+            bannerFont.draw(batch, up, (hw - layout.width) / 2f, hh - 140f);
         }
 
         if (gameOver || gameWon) {
@@ -1046,8 +1215,8 @@ public class GameScreen implements Screen {
             titleFont.draw(batch, msg, (hw - layout.width) / 2f, hh / 2f + 40f);
 
             String sub = gameWon
-                ? "You survived all five enemy stages. Press R to play again."
-                : "Press R to restart from Level 1.";
+                ? "You defeated all four bosses. Press R to play again."
+                : "Press R to restart from the first boss.";
             hudFont.setColor(Color.WHITE);
             layout.setText(hudFont, sub);
             hudFont.draw(batch, sub, (hw - layout.width) / 2f, hh / 2f - 10f);

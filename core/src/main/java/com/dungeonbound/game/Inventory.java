@@ -114,6 +114,11 @@ public class Inventory implements Disposable {
         return open;
     }
 
+    /** Returns the inventory icon bounds. */
+    public Rectangle getIconRect() {
+        return iconRect;
+    }
+
     /** Opens the item panel (used by the pause menu's "Items" button). */
     public void openPanel() {
         open = true;
