@@ -20,6 +20,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
@@ -212,6 +213,10 @@ public class GameScreen implements Screen {
     // ---- XP and level (rewards for defeating enemies) ----
     private int playerLevel = 1;
     private int playerXp = 0;
+    private static final float DOOR_RANGE = 80f;                    // how close you must be to open a door
+    private final Rectangle doorButton = new Rectangle();           // on-screen "OPEN DOOR" button
+    private final Vector2 touchTmp = new Vector2();
+    private Door promptDoor = null;                                 // closed door near the player (null = none)
     private float levelUpTime = 0f;                                  // "LEVEL UP!" message timer
     private final List<FloatText> floatTexts = new ArrayList<>();   // "+20 XP +P20" pop-ups above defeated enemies
 
@@ -771,20 +776,25 @@ public class GameScreen implements Screen {
         }
         fireballs.update(dt, fireWorld);
 
-        if (Gdx.input.isKeyJustPressed(Keys.E)) {
-            Door nearest = null;
-            double best = 64.0;
-            for (Door d : doors) {
-                double dist = Math.hypot(d.x + d.w / 2f - px, d.y + d.h / 2f - py);
-                if (dist < best && !d.opening && d.open < 1f) {
-                    best = dist;
-                    nearest = d;
-                }
+        // doors: press E, or tap the OPEN DOOR button that shows up when a closed door is near
+        Door nearest = null;
+        double best = DOOR_RANGE;
+        for (Door d : doors) {
+            double dist = Math.hypot(d.x + d.w / 2f - px, d.y + d.h / 2f - py);
+            if (dist < best && !d.opening && d.open < 1f) {
+                best = dist;
+                nearest = d;
             }
-            if (nearest != null) {
-                nearest.opening = true;
-                AudioManager.getInstance().playDoorOpen();
-            }
+        }
+        promptDoor = nearest;
+        boolean openPressed = Gdx.input.isKeyJustPressed(Keys.E);
+        if (nearest != null && Gdx.input.justTouched()) {
+            Vector2 tap = hudViewport.unproject(touchTmp.set(Gdx.input.getX(), Gdx.input.getY()));
+            if (doorButton.contains(tap.x, tap.y)) openPressed = true;
+        }
+        if (openPressed && nearest != null) {
+            nearest.opening = true;
+            AudioManager.getInstance().playDoorOpen();
         }
 
         for (Door d : doors) {
@@ -1176,6 +1186,17 @@ public class GameScreen implements Screen {
         float hh = hudViewport.getWorldHeight();
         float hw = hudViewport.getWorldWidth();
 
+        if (promptDoor != null && !inventory.isOpen() && !gameOver && !gameWon) {
+            drawRect(doorButton.x - 2f, doorButton.y - 2f, doorButton.width + 4f, doorButton.height + 4f,
+                new Color(0.98f, 0.78f, 0.25f, 1f));
+            drawRect(doorButton.x, doorButton.y, doorButton.width, doorButton.height, new Color(0.25f, 0.16f, 0.12f, 1f));
+            String label = "OPEN DOOR  (E)";
+            hudFont.setColor(new Color(1f, 0.89f, 0.63f, 1f));
+            layout.setText(hudFont, label);
+            hudFont.draw(batch, label, doorButton.x + (doorButton.width - layout.width) / 2f,
+                doorButton.y + (doorButton.height + layout.height) / 2f);
+        }
+
         // boss health bar (top centre) once the boss is awake or close
         for (Enemy e : enemies) {
             if (!e.boss || e.dead || e.isAppearing()) continue;
@@ -1230,6 +1251,8 @@ public class GameScreen implements Screen {
         float hw = hudViewport.getWorldWidth();
         float hh = hudViewport.getWorldHeight();
         joystick.layout(hh);                                        // bottom left
+        // "OPEN DOOR" button: just above the info panel (which is 108 high and centred on the joystick)
+        doorButton.set(joystick.getCenterX() + joystick.getRadius() + 18f, joystick.getCenterY() + 54f + 10f, 190f, 40f);
         buttons.layout(hw, hh);                                     // bottom right
         playerHud.layout(hw, hh);                                   // upper left
         inventory.layout(hw, hh, playerHud.getProfileRect());       // icon right below the profile
