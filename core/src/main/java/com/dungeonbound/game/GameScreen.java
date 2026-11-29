@@ -1250,6 +1250,7 @@ public class GameScreen implements Screen {
         worldViewport.apply();
         batch.setProjectionMatrix(worldCam.combined);
         batch.begin();
+        batch.setColor(Color.WHITE);   // scene2d (the story Stage) leaves the batch tinted; the closed quest banner is alpha 0 and made the map vanish
 
         for (Tile t : drawTiles) {
             TextureRegion r = getTileRegion(t.id);
@@ -1390,6 +1391,7 @@ public class GameScreen implements Screen {
 
         if (story.isIntroDone() && !story.blocksGame()) tutorial.render(shape, batch, uiFont, hudViewport);   // step banner (top centre)
         story.renderStage();                                                 // dialogue, quest panel, shop, teleport
+        batch.setColor(Color.WHITE);                                         // undo the tint scene2d leaves behind
 
         levelUpWindow.render(shape, batch);                                  // LEVEL UP! window, on top of everything
     }
