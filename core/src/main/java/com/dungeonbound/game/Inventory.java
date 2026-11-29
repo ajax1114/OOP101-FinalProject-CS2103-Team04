@@ -306,39 +306,6 @@ public class Inventory implements Disposable {
         }
     }
 
-        /** Returns the count of the item with the given id (name). */
-    public int getCount(String id) {
-        for (Item it : items) {
-            if (it.name.equals(id)) {
-                return it.count;
-            }
-        }
-        return 0;
-    }
-
-    /** Adds the given quantity to the item with the specified id. */
-    public void addItem(String id, int qty) {
-        for (Item it : items) {
-            if (it.name.equals(id)) {
-                it.count += qty;
-                return;
-            }
-        }
-        // If not found, optionally create a new item (simplified: do nothing)
-    }
-
-    /** Removes the given quantity from the item with the specified id. Returns true if successful. */
-    public boolean removeItem(String id, int qty) {
-        for (Item it : items) {
-            if (it.name.equals(id) && it.count >= qty) {
-                it.count -= qty;
-                return true;
-            }
-        }
-        return false;
-    }
-
-
     /** Draws icon, and the panel when open. The batch's projection must already be the HUD camera. */
     public void render(ShapeRenderer shape, SpriteBatch batch, float screenW, float screenH) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
