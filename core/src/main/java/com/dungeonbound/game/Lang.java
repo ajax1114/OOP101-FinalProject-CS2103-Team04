@@ -7,6 +7,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 public enum Lang {
+    // Simple translation stub: returns the key itself. Replace with proper localization as needed.
+    public static String t(String key) {
+        // In a real implementation, map keys to language strings.
+        return key;
+    }
     TL("tl", "Sandaling Pahinga", "NAKATIGIL",
             "Ipagpatuloy", "Mga Gamit", "Talaan ng Nilalang", "Mga Setting", "Bumalik sa Simula"),
     EN("en", "Taking a Break", "PAUSED",
