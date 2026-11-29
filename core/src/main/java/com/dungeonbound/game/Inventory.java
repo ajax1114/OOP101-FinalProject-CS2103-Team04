@@ -43,7 +43,7 @@ public class Inventory implements Disposable {
     private static final Color CLOSE_FILL = new Color(0.72f, 0.16f, 0.20f, 1f);
 
     /** The tabs at the bottom of the panel. */
-    private enum Category {
+    public enum Category {
         ALL("All"), FOODS("Foods"), POTIONS("Potions"), WEAPONS("Weapons");
 
         final String label;
@@ -55,19 +55,37 @@ public class Inventory implements Disposable {
 
     /** One thing the player carries. */
     private static class Item {
+        final String id;
         final String name;
         final String description;
         final Category category;
-        final int count;
+        int count;
+        final String file;
         final Texture texture;
 
-        Item(String name, String description, Category category, int count, String file) {
+        Item(String id, String name, String description, Category category, int count, String file) {
+            this.id = id;
             this.name = name;
             this.description = description;
             this.category = category;
             this.count = count;
+            this.file = file;
             this.texture = new Texture(Gdx.files.internal(file));
             this.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest); // crisp pixel art
+        }
+    }
+
+    /** Makes a new stack of a known item id (ids are the ones the shop sells), or null if the id is unknown. */
+    private static Item create(String id, int count) {
+        switch (id) {
+            case "yellow_potion":
+                return new Item(id, "Yellow Potion", "A bottle of yellow potion.", Category.POTIONS, count, "dungeon/items/yellow_potion.png");
+            case "itak":
+                return new Item(id, "Itak", "A Filipino bolo knife.", Category.WEAPONS, count, "dungeon/items/itak.png");
+            case "sibat":
+                return new Item(id, "Sibat", "A Filipino spear.", Category.WEAPONS, count, "dungeon/items/sibat.png");
+            default:
+                return null;
         }
     }
 
@@ -104,9 +122,9 @@ public class Inventory implements Disposable {
             bagIcon = null;
         }
         // The starting items
-        items.add(new Item("Yellow Potion", "A bottle of yellow potion.", Category.POTIONS, 1, "dungeon/items/yellow_potion.png"));
-        items.add(new Item("Itak", "A Filipino bolo knife.", Category.WEAPONS, 1, "dungeon/items/itak.png"));
-        items.add(new Item("Sibat", "A Filipino spear.", Category.WEAPONS, 1, "dungeon/items/sibat.png"));
+        items.add(create("yellow_potion", 1));
+        items.add(create("itak", 1));
+        items.add(create("sibat", 1));
         rebuildVisible();
     }
 
@@ -122,6 +140,49 @@ public class Inventory implements Disposable {
     /** Opens the item panel (used by the pause menu's "Items" button). */
     public void openPanel() {
         open = true;
+    }
+
+    // ------------------------------------------------------------------ item API (used by the shop)
+
+    /** How many of this item the player carries (0 if none). */
+    public int getCount(String id) {
+        for (Item it : items) if (it.id.equals(id)) return it.count;
+        return 0;
+    }
+
+    /** Adds qty of an item by id (the shop's ids: "itak", "sibat", "yellow_potion"). Unknown ids are ignored. */
+    public void addItem(String id, int qty) {
+        if (id == null || qty <= 0) return;
+        for (Item it : items) {
+            if (it.id.equals(id)) {
+                it.count += qty;
+                return;
+            }
+        }
+        Item made = create(id, qty);
+        if (made == null) return;
+        items.add(made);
+        rebuildVisible();
+    }
+
+    /** Removes qty of an item. Returns false (and changes nothing) if the player does not have that many. */
+    public boolean removeItem(String id, int qty) {
+        if (id == null || qty <= 0) return false;
+        for (int i = 0; i < items.size; i++) {
+            Item it = items.get(i);
+            if (!it.id.equals(id)) continue;
+            if (it.count < qty) return false;
+            it.count -= qty;
+            if (it.count == 0) {
+                items.removeIndex(i);
+                it.texture.dispose();
+                rebuildVisible();
+                selected = -1;
+                page = Math.min(page, pageCount() - 1);
+            }
+            return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ layout

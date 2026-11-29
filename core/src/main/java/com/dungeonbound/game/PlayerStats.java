@@ -3,8 +3,8 @@ package com.dungeonbound.game;
 /** Player level + XP (the dungeon "level" in GameScreen is a different thing: that is the stage). */
 public class PlayerStats {
     // Tune these numbers to your game balance
-    public static final int XP_PER_HIT = 2;              // each hit the player lands on an enemy
-    public static final int XP_PER_KILL = 15;            // bonus when the enemy is defeated
+    public static final int XP_PER_HIT = 0;              // 0 = GameScreen already pays XP for every defeated enemy (rewardFor), so no extra per hit
+    public static final int XP_PER_KILL = 0;             // 0 = same reason: GameScreen gives the kill XP
     public static final int XP_QUEST_OBJECTIVE = 20;     // each quest objective completed
     public static final int XP_QUEST_COMPLETE = 50;      // whole quest finished
 
@@ -19,8 +19,8 @@ public class PlayerStats {
 
     public void setListener(Listener l) { this.listener = l; }
 
-    /** XP needed to go from `level` to `level + 1`: 50, 75, 100, 125, ... */
-    public int xpToNext() { return 50 + (level - 1) * 25; }
+    /** XP needed to go from `level` to `level + 1`: 100, 150, 200, ... (the curve GameScreen has always used). */
+    public int xpToNext() { return 50 + 50 * level; }
 
     public void addXp(int amount, String source) {
         if (amount <= 0) return;

@@ -289,7 +289,14 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     /** True if ESC was used this frame to close the quest panel / leave the shop (so GameScreen should not open the pause menu). */
     public boolean escapeUsed() { return escapeUsed; }
 
-    private boolean nearGuide(float px, float py) {
+    /** True once the intro dialogue has finished (the interactive tutorial starts from here). */
+    public boolean isIntroDone() { return introDone; }
+
+    /** Where Norsh stands (top-down map coordinates). Negative = he is not in the world (not placed yet, or he left). */
+    public float getGuideX() { return guideX; }
+    public float getGuideY() { return guideY; }
+
+    public boolean nearGuide(float px, float py) {
         return guideX >= 0f && Math.hypot(px - guideX, py - guideY) < 40.0;
     }
 
@@ -373,7 +380,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     public void renderWorld(SpriteBatch batch, float worldHeight, TextureRegion frame, BitmapFont tagFont,
                             float px, float py, int dungeonLevel) {
         areaLevel = dungeonLevel;
-        if (dungeonLevel == 0 && guideX >= 0f) {
+        if ((dungeonLevel == 0 || farewellStarted) && guideX >= 0f) {   // farewell: in this game the next boss stage starts right when Tiyanak falls, so Norsh must stay visible
             float a = guideAlpha;
             if (guideAura && !guideLeaving) a *= 0.7f + 0.3f * (float) Math.sin(guideT * 14f);        // magical energy: flickers
             float lift = (1f - guideAlpha) * 18f;                                                       // rises a little while fading out
