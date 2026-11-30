@@ -50,9 +50,8 @@ public final class WikiCreature {
 
     /**
      * Bestiary order follows the number printed on each card: 001 Tiyanak, 002 Berberoka,
-     * 003 Balbal, 004 Amalanhig, 006 Aswang, 007 Manananggal, 008 Kapre, 009 Tikbalang.
-     * Card 005 is intentionally reserved for a future entry; the printed badges are baked
-     * into the card art, so the numbers must not be renumbered again.
+     * 003 Balbal, 004 Amalanhig, 005 Aswang, 006 Manananggal, 007 Kapre, 008 Tikbalang.
+     * The printed badges are baked into the card art, so these numbers must match the art.
      */
     public static final List<WikiCreature> ALL = Collections.unmodifiableList(Arrays.asList(
 
@@ -176,7 +175,7 @@ public final class WikiCreature {
           + "stories it is always dangerous, using the form of the dead to win people's trust.",
             rgb(91, 76, 17), rgb(133, 91, 19), rgb(74, 51, 20)),
 
-        new WikiCreature("aswang", 6, "Aswang",
+        new WikiCreature("aswang", 5, "Aswang",
             "Ang Aswang ay isang nilalang sa mitolohiyang Pilipino na nagpapanggap bilang ordinaryong tao sa "
           + "araw. Karaniwan itong lumilitaw sa mga barangay, gubat, bukid, o malalayong lugar; kapag dumating "
           + "ang gabi, nagpapakita ito ng tunay nitong anyo at inaatake ang mga tao."
@@ -206,7 +205,7 @@ public final class WikiCreature {
           + "vampires, and dark sorcerers, representing the deep dread of supernatural terror in Philippine mythology.",
             rgb(18, 34, 49), rgb(33, 50, 67), rgb(22, 37, 60)),
 
-        new WikiCreature("manananggal", 7, "Manananggal",
+        new WikiCreature("manananggal", 6, "Manananggal",
             "Ang Manananggal ay isang nilalang sa mitolohiyang Pilipino na nagpapanggap bilang ordinaryong tao "
           + "sa araw, karaniwang babae. Karaniwan itong lumilitaw sa mga liblib na lugar, gubat, o malalayong "
           + "bahay; kapag dumating ang gabi, naghihiwalay ang itaas nitong katawan mula sa ibabang bahagi at "
@@ -236,7 +235,7 @@ public final class WikiCreature {
           + "testament to nocturnal danger and fractured duality in local myth.",
             rgb(21, 18, 49), rgb(43, 33, 67), rgb(24, 20, 48)),
 
-        new WikiCreature("kapre", 8, "Kapre",
+        new WikiCreature("kapre", 7, "Kapre",
             "Ang Kapre ay isang nilalang sa mitolohiyang Pilipino na naninirahan sa malalaking matatandang puno, "
           + "lalo na sa balete, akasya, at mangga. Karaniwan itong lumilitaw sa gubat, bukid, liblib na daan, o "
           + "malapit sa mga puno; kapag nalapitan o nagalit, maaari nitong litawin, ligawin, o saktan ang tao."
@@ -268,7 +267,7 @@ public final class WikiCreature {
           + "punishing only those who disrespect nature by making reckless noise, cutting branches, or burning sacred groves.",
             rgb(15, 15, 15), rgb(31, 29, 28), rgb(25, 16, 16)),
 
-        new WikiCreature("tikbalang", 9, "Tikbalang",
+        new WikiCreature("tikbalang", 8, "Tikbalang",
             "Ang Tikbalang ay isang nilalang sa mitolohiyang Pilipino na naninirahan sa mga bundok, gubat, at "
           + "malalayong daan. Karaniwan itong lumilitaw sa mga lugar kung saan madaling maligaw ang mga tao; "
           + "kapag nalapitan o nakita, maaari nitong litawin, ligawin, o patawanin ang tao."

@@ -49,12 +49,12 @@ Defeating a creature unlocks its card in the Bestiary so you can read its lore a
 | 002 | Berberoka |
 | 003 | Balbal |
 | 004 | Amalanhig |
-| 006 | Aswang |
-| 007 | Manananggal |
-| 008 | Kapre |
-| 009 | Tikbalang |
+| 005 | Aswang |
+| 006 | Manananggal |
+| 007 | Kapre |
+| 008 | Tikbalang |
 
-> Card **005** is reserved for a future entry. The numbers are printed on the card art, so the Bestiary follows the printed order.
+> The numbers are printed on the card art, so the Bestiary follows the printed order.
 
 **🖼️ Bestiary Atlas**
 The editable art lives in `wiki-src/`. Rebuild the packed `assets/wiki/wiki.atlas` and `wiki*.png` pages with:
