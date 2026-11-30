@@ -69,6 +69,27 @@ public class PlayerHud {
     public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
                        int hp, int maxHp, int mp, int maxMp, int pesos,
                        int level, int xp, int xpToNext) {
+        render(shape, batch, portrait, hp, maxHp, mp, maxMp, pesos, level, xp, xpToNext, null);
+    }
+
+    /** Draws the profile picture, the HP / MP / XP bars, level, money, and difficulty badge. */
+    public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
+                       int hp, int maxHp, int mp, int maxMp, int pesos,
+                       int level, int xp, int xpToNext, String difficulty) {
+        float badgeW = 60f * s;
+        float badgeH = Math.max(16f * s, moneyRect.height);
+        float badgeX = moneyRect.x + moneyRect.width - badgeW;
+        float badgeY = moneyRect.y;
+        Color diffColor = null;
+        String badgeLabel = null;
+        if (difficulty != null && !difficulty.isEmpty()) {
+            badgeLabel = "Beginner".equalsIgnoreCase(difficulty) ? "EASY"
+                : ("Hardcore".equalsIgnoreCase(difficulty) ? "HARD" : "NORMAL");
+            diffColor = "Beginner".equalsIgnoreCase(difficulty) ? new Color(0.28f, 0.92f, 0.38f, 1f)
+                : ("Hardcore".equalsIgnoreCase(difficulty) ? new Color(1f, 0.30f, 0.30f, 1f)
+                : new Color(1f, 0.82f, 0.20f, 1f));
+        }
+
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shape.begin(ShapeRenderer.ShapeType.Filled);
         HudStyle.box(shape, profileRect.x, profileRect.y, profileRect.width, profileRect.height,
@@ -76,6 +97,21 @@ public class PlayerHud {
         drawBar(shape, hpRect, hp / (float) maxHp, HudStyle.HP);
         drawBar(shape, mpRect, mp / (float) maxMp, HudStyle.MP);
         drawBar(shape, xpRect, xp / (float) Math.max(1, xpToNext), XP_COLOR);
+
+        if (diffColor != null) {
+            // Filled dark background for difficulty badge
+            shape.setColor(0.10f, 0.08f, 0.06f, 0.92f);
+            shape.rect(badgeX, badgeY, badgeW, badgeH);
+
+            // Colored border matching the mode
+            float bw = Math.max(1.5f, 1.5f * s);
+            shape.setColor(diffColor);
+            shape.rect(badgeX, badgeY, badgeW, bw);
+            shape.rect(badgeX, badgeY + badgeH - bw, badgeW, bw);
+            shape.rect(badgeX, badgeY, bw, badgeH);
+            shape.rect(badgeX + badgeW - bw, badgeY, bw, badgeH);
+        }
+
         shape.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
 
@@ -97,6 +133,13 @@ public class PlayerHud {
         HudStyle.setPx(font, 14f * s);
         HudStyle.drawLeft(batch, font, "\u20B1 " + pesos,
             moneyRect.x + 2f * s, moneyRect.y + moneyRect.height / 2f, HudStyle.GOLD);
+
+        if (badgeLabel != null && diffColor != null) {
+            HudStyle.setPx(font, 10f * s);
+            font.setColor(diffColor);
+            HudStyle.drawCentered(batch, font, "[" + badgeLabel + "]",
+                badgeX + badgeW / 2f, badgeY + badgeH / 2f, diffColor);
+        }
         batch.end();
     }
 

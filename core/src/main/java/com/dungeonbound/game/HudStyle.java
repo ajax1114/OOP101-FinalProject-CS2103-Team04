@@ -71,6 +71,13 @@ public final class HudStyle {
         font.draw(batch, text, x, cy + font.getCapHeight() / 2f);
     }
 
+    /** Text that ends at rightX and is centered up and down on cy. */
+    public static void drawRight(SpriteBatch batch, BitmapFont font, String text, float rightX, float cy, Color color) {
+        LAYOUT.setText(font, text);
+        font.setColor(color);
+        font.draw(batch, text, rightX - LAYOUT.width, cy + font.getCapHeight() / 2f);
+    }
+
     /** Centered text with a small dark shadow, so it can be read on top of bars. */
     public static void drawCenteredShadow(SpriteBatch batch, BitmapFont font, String text, float cx, float cy, float shadow) {
         drawCentered(batch, font, text, cx + shadow, cy - shadow, Color.BLACK);

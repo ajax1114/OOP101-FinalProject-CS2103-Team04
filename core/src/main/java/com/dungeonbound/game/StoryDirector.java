@@ -70,6 +70,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     private boolean bestiaryOpenedOnce;
     private Runnable onCardUnlockRequest;
     private java.util.function.BooleanSupplier cardUnlockModalClosed;
+    private java.util.function.Consumer<String> onDifficultySelected;
     private float guideX = -1f, guideY = -1f;    // top-down map coordinates, like px / py in GameScreen
 
     // Norsh's goodbye (after the first kill): he walks up to the player, glows, then fades out and the Quest System takes over
@@ -82,6 +83,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
         stageFont = HudStyle.createFont();
         stage = new Stage(hudViewport, batch);
         state.stats = stats;
+        state.difficulty = DungeonBound.getDifficultyPref();
         stats.setListener(this);
 
         sfxNotify = Gdx.audio.newSound(Gdx.files.internal("audio/sfx_quest_notif.wav"));
@@ -154,12 +156,32 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
          .line(N, tl("Sige! Player_Name ang itatawag ko sa iyo.",
                       "Got it! I'll call you Player_Name from now on."))
          // ---- Scene 2: difficulty ----
-         .line(N, tl("Ngayon, sabihin mo sa akin, Player_Name: gaano ka na kahasa sa paglalaro?",
-                      "So, Player_Name — how experienced are you as a player?"))
+         .line(N, tl("Ngayon, Player_Name: gaano ka na kahasa sa paglalaro?",
+                      "Now, Player_Name: how experienced are you as a player?"))
+         .line(N, tl("{r}BABALA:{/} Piliing mabuti! Ito ang magiging {y}Difficulty Mode{/} (Easy, Normal, Hard). Maaapektuhan nito ang HP at Attack sa laban!",
+                      "{r}WARNING:{/} Choose carefully! This sets your {y}Difficulty Mode{/} (Easy, Normal, Hard). It directly affects HP and Attack in combat!"))
          .options(
-             optRunReply(tl("Baguhan lang ako",        "I'm a beginner"),      () -> state.difficulty = "Beginner",     N, tl("Walang problema! Dahan-dahan lang tayo.",              "No worries! We'll take it slow.")),
-             optRunReply(tl("Sakto lang ang galing ko","Average skill"),        () -> state.difficulty = "Intermediate", N, tl("Sakto! Madali mong mauunawaan ito.",                  "Fair enough! This should click for you fast.")),
-             optRunReply(tl("Sanay na sanay na ako!",  "I'm a pro!"),           () -> state.difficulty = "Hardcore",     N, tl("Ooh, ang yabang! Tingnan natin 'yan, hehe.",          "Ooh, confident! Let's see about that, hehe.")))
+             optRunReply(tl("Baguhan lang ako", "I'm a beginner"),
+                 () -> chooseDifficulty("Beginner"),
+                 N, tl("{g}[EASY MODE]{/} Walang problema! Pinalakas ko ang iyong HP at Attack para makapag-ensayo ka nang ligtas.",
+                       "{g}[EASY MODE]{/} No worries! I boosted your HP and Attack so you can adventure safely."))
+                 .hover(new Color(0.55f, 1f, 0.55f, 1f),
+                     tl("{g}[EASY MODE]{/} Mas mataas ang HP (150 HP) at Attack (48 ATK / 36 MATK). Mas mahina (-25%) at mas mababa ang HP (-20%) ng mga kalaban.",
+                        "{g}[EASY MODE]{/} Higher player HP (150 HP) & Attack (48 ATK / 36 MATK). Enemies have -20% HP and deal -25% damage.")),
+             optRunReply(tl("Sakto lang ang galing ko", "Average skill"),
+                 () -> chooseDifficulty("Intermediate"),
+                 N, tl("{y}[NORMAL MODE]{/} Sakto! Karaniwang HP at Attack—mas mapanghamon pero balanseng laban.",
+                       "{y}[NORMAL MODE]{/} Fair enough! Standard HP and Attack—a true balanced challenge."))
+                 .hover(new Color(1f, 0.88f, 0.45f, 1f),
+                     tl("{y}[NORMAL MODE]{/} Karaniwang 100 HP at 42 ATK. Mas pinalakas ang mga kalaban (+15% HP at +15% Damage) para sa tamang hamon.",
+                        "{y}[NORMAL MODE]{/} Standard 100 HP & 42 ATK. Enemies have +15% HP and +15% Damage for a solid challenge.")),
+             optRunReply(tl("Sanay na sanay na ako!", "I'm a pro!"),
+                 () -> chooseDifficulty("Hardcore"),
+                 N, tl("{r}[HARD MODE]{/} Matapang! Mas makukunat at mas masakit umatake ang mga halimaw para sa 'yo, hehe.",
+                       "{r}[HARD MODE]{/} Confident! Monsters will have higher HP and hit much harder, hehe."))
+                 .hover(new Color(1f, 0.55f, 0.55f, 1f),
+                     tl("{r}[HARD MODE - BABALA!]{/} Matinding hamon! Mas makunat (+45% HP) at mas masakit umatake (+45% Damage) ang lahat ng halimaw!",
+                        "{r}[HARD MODE - WARNING!]{/} Intense challenge! All enemies have +45% HP and deal +45% Damage!")))
          .line(N, tl("Tutulungan kitang masanay sa mundong ito.",
                       "I'll help you get used to this world."))
          .line(P, tl("(Alahh, natrap ba ako sa laro? Paano na ako makakauwi >o<)",
@@ -456,6 +478,21 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     public void setCardUnlockHandler(Runnable onRequest, java.util.function.BooleanSupplier isClosed) {
         this.onCardUnlockRequest = onRequest;
         this.cardUnlockModalClosed = isClosed;
+    }
+
+    public void setDifficultyHandler(java.util.function.Consumer<String> handler) {
+        this.onDifficultySelected = handler;
+        if (handler != null && state != null && state.difficulty != null) {
+            handler.accept(state.difficulty);
+        }
+    }
+
+    private void chooseDifficulty(String diff) {
+        state.difficulty = diff;
+        DungeonBound.setDifficultyPref(diff);
+        if (onDifficultySelected != null) {
+            onDifficultySelected.accept(diff);
+        }
     }
     public void notifyBestiaryOpened() { bestiaryOpenedOnce = true; }
 

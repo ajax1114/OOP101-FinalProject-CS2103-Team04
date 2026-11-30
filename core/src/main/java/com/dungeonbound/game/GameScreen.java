@@ -108,6 +108,7 @@ public class GameScreen implements Screen {
         final float x, y, w, h;
         float open = 0f;
         boolean opening = false;
+        float opacity = 1.0f;
 
         Door(float x, float y, float w, float h) {
             this.x = x;
@@ -349,6 +350,7 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             () -> cardUnlockModal.open("tiyanak"),
             () -> !cardUnlockModal.isOpen()
         );
+        story.setDifficultyHandler(this::applyDifficulty);
         tutorial = new TutorialManager();
         int startTileX = inTutorialMap ? TUTORIAL_PLAYER_START[0] : PLAYER_START[0];
         int startTileY = inTutorialMap ? TUTORIAL_PLAYER_START[1] : PLAYER_START[1];
@@ -434,13 +436,15 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
                 int id = tile.getInt("id");
                 int x = tile.getInt("x");
                 int y = tile.getInt("y");
-                boolean skipStaticDoorFrame = !inTutorialMap && (isDoorLayer || isDoorDetailsLayer) && isStaticDoorFrameTile(id);
+                boolean isTutorialDoorWall = inTutorialMap && (x == 12 || x == 13) && (y == 21 || y == 22) && solid;
+                boolean skipStaticDoorFrame = (!inTutorialMap && (isDoorLayer || isDoorDetailsLayer) && isStaticDoorFrameTile(id))
+                    || isTutorialDoorWall;
                 if (!skipStaticDoorFrame) {
                     layerTiles.add(new Tile(id, x, y));
                 }
 
                 if (x >= 0 && y >= 0 && x < mapWidth && y < mapHeight) {
-                    if (solid) wall[x][y] = true;
+                    if (solid && !isTutorialDoorWall) wall[x][y] = true;
                     if (isTraps) trapTiles.add((((long) y) << 32) | (x & 0xffffffffL));
                     if (isBaseFloor && (inTutorialMap ? id == 63 : (id == 0 || id == 1))) floor[x][y] = true;
                     if (isDoorLayer && id == 78) {
@@ -467,7 +471,21 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             tutorialConnectDoor = new Door(12 * TILE, connectY * TILE, 2 * TILE, 2 * TILE);
             doors.add(tutorialConnectDoor);
             for (int dx = 12; dx <= 13; dx++) {
-                for (int dy = connectY; dy <= connectY + 1; dy++) floor[dx][dy] = true;
+                for (int dy = connectY; dy <= connectY + 1; dy++) {
+                    floor[dx][dy] = true;
+                    wall[dx][dy] = false;
+                    final int fdx = dx, fdy = dy;
+                    boolean hasFloor = false;
+                    for (Tile t : drawTiles) {
+                        if (t.x == fdx && t.y == fdy && t.id == 63) {
+                            hasFloor = true;
+                            break;
+                        }
+                    }
+                    if (!hasFloor) {
+                        drawTiles.add(0, new Tile(63, fdx, fdy));
+                    }
+                }
             }
         } else {
             // ---- Level 3 corridor runtime collision patch ----
@@ -639,6 +657,64 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         if (level == WITH_BOSS_STAGE) spawnStageSmalls(level);
     }
 
+    public int getBaseMaxHp() {
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 150;
+        return BASE_HP;
+    }
+
+    public int getBaseAtk() {
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 48;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 40;
+        return BASE_ATK;
+    }
+
+    public int getBaseMatk() {
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 36;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 28;
+        return BASE_MATK;
+    }
+
+    public float getEnemyHpMultiplier() {
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 0.80f;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 1.45f;
+        return 1.15f;
+    }
+
+    public float getEnemyDamageMultiplier() {
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 0.75f;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 1.45f;
+        return 1.15f;
+    }
+
+    public void applyDifficulty(String difficulty) {
+        playerMaxHp = getBaseMaxHp();
+        playerHp = playerMaxHp;
+        playerAtk = getBaseAtk();
+        playerMatk = getBaseMatk();
+
+        // Update active enemies with the new difficulty stats
+        for (Enemy e : enemies) {
+            if (e.dead) continue;
+            if (e.boss) {
+                float baseHp = BOSS_HP[level];
+                float baseDmg = BOSS_DAMAGE[level];
+                e.maxHp = baseHp * getEnemyHpMultiplier();
+                e.hp = e.maxHp;
+                e.damage = baseDmg * getEnemyDamageMultiplier();
+            } else {
+                float baseHp = e.type.equals("berberoka") ? 55f : (e.type.equals("amalanhig") ? 46f : 38f);
+                e.maxHp = baseHp * getEnemyHpMultiplier();
+                e.hp = e.maxHp;
+                e.damage = 6f * getEnemyDamageMultiplier();
+            }
+        }
+    }
+
     /** Puts the boss of this stage in its room. withEffect = it fades in (used when the previous boss was beaten). */
     private void spawnBoss(int stage, boolean withEffect) {
         int bx = (inTutorialMap && stage == 0) ? TUTORIAL_BOSS_START[0] : BOSS_SPAWNS[stage][0];
@@ -647,8 +723,8 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         Enemy boss = new Enemy(KEYS[stage], safe[0] * TILE + 8f, safe[1] * TILE + 8f);
         boss.boss = true;
         boss.name = TYPES[stage];
-        boss.maxHp = boss.hp = BOSS_HP[stage];
-        boss.damage = BOSS_DAMAGE[stage];
+        boss.maxHp = boss.hp = BOSS_HP[stage] * getEnemyHpMultiplier();
+        boss.damage = BOSS_DAMAGE[stage] * getEnemyDamageMultiplier();
         boss.size = BOSS_SIZE[stage];
         boss.reach = BOSS_REACH[stage];
         boss.speed = BOSS_SPEED[stage];
@@ -676,8 +752,9 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
     private Enemy createSmall(String type, float x, float y) {
         Enemy e = new Enemy(type, x, y);
         e.name = type;
-        e.maxHp = e.hp = type.equals("berberoka") ? 55f : (type.equals("amalanhig") ? 46f : 38f);
-        e.damage = 6f;
+        float baseHp = type.equals("berberoka") ? 55f : (type.equals("amalanhig") ? 46f : 38f);
+        e.maxHp = e.hp = baseHp * getEnemyHpMultiplier();
+        e.damage = 6f * getEnemyDamageMultiplier();
         e.size = 30f;
         e.speed = 1.25f;
         e.reach = 22f;
@@ -712,6 +789,27 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             }
         }
         return false;
+    }
+
+    private boolean isPlayerUnderDoor(Door d) {
+        return (d.open > 0f || d.opening)
+            && px >= d.x - 12f && px <= d.x + d.w + 12f
+            && py >= d.y - 14f && py <= d.y + d.h + 8f;
+    }
+
+    private void renderDoor(Door d) {
+        int idx = Math.min(doorFrames.length - 1, (int) (d.open * (doorFrames.length - 1) + 0.0001f));
+        float dw = 56f;
+        float dh = dw * (113f / 95f);
+        float dx = d.x + TILE - dw / 2f;
+        float dyTop = d.y - dh * (18f / 113f);
+        if (d.opacity < 0.999f) {
+            batch.setColor(1f, 1f, 1f, d.opacity);
+        }
+        batch.draw(doorFrames[idx], dx, toWorldY(dyTop, dh), dw, dh);
+        if (d.opacity < 0.999f) {
+            batch.setColor(Color.WHITE);
+        }
     }
 
     private boolean isWalkablePoint(float x, float y) {
@@ -815,10 +913,10 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
                 return;
             }
             if (Gdx.input.isKeyJustPressed(Keys.R)) {
-                playerMaxHp = BASE_HP;
+                playerMaxHp = getBaseMaxHp();
                 playerHp = playerMaxHp;
-                playerAtk = BASE_ATK;
-                playerMatk = BASE_MATK;
+                playerAtk = getBaseAtk();
+                playerMatk = getBaseMatk();
                 playerMp = playerMaxMp;
                 fireCooldown = 0f;
                 story.stats.level = 1;
@@ -1041,6 +1139,12 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             if (d.opening) {
                 d.open = Math.min(1f, d.open + dt / 0.78f);
             }
+            // Door opacity: lower opacity when entering (like in standard dungeon/RPG games)
+            boolean nearDoorway = px >= d.x - 12f && px <= d.x + d.w + 12f
+                && py >= d.y - 16f && py <= d.y + d.h + 20f;
+            boolean entering = (d.open > 0f || d.opening) && nearDoorway;
+            float targetOpacity = entering ? 0.35f : 1.0f;
+            d.opacity += (targetOpacity - d.opacity) * Math.min(1f, dt * 8f);
         }
 
         // The exit portal opens once the Tiyanak is down and Norsh has said goodbye; walking into it enters the main dungeon
@@ -1450,6 +1554,32 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             }
         });
         Gdx.input.setInputProcessor(input);
+        if (DungeonBound.consumeGameReset()) {
+            story.state.difficulty = DungeonBound.getDifficultyPref();
+            playerMaxHp = getBaseMaxHp();
+            playerHp = playerMaxHp;
+            playerAtk = getBaseAtk();
+            playerMatk = getBaseMatk();
+            playerMp = playerMaxMp;
+            fireCooldown = 0f;
+            story.stats.level = 1;
+            story.stats.xp = 0;
+            knownLevel = 1;
+            story.state.coins = 0;
+            pesos = 0;
+            pendingLevelUps = 0;
+            levelUpWindow.close();
+            floatTexts.clear();
+            fireballs.clear();
+            gameWon = false;
+            gameOver = false;
+            gameOverSoundPlayed = false;
+            victorySoundPlayed = false;
+            lowHpSfxCooldown = 0f;
+            tutorialBossDefeated = false;
+            beginLevel(0);
+            if (!inTutorialMap && level == WITH_BOSS_STAGE) spawnStageSmalls(level);
+        }
         if (DungeonBound.consumeTutorialReplay()) {
             story.replayTutorial();
         } else {
@@ -1487,12 +1617,9 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             area[2] * TILE, area[3] * TILE, new Color(230f / 255f, 180f / 255f, 80f / 255f, 18f / 255f));
 
         for (Door d : doors) {
-            int idx = Math.min(doorFrames.length - 1, (int) (d.open * (doorFrames.length - 1) + 0.0001f));
-            float dw = 56f;
-            float dh = dw * (113f / 95f);
-            float dx = d.x + TILE - dw / 2f;
-            float dyTop = d.y - dh * (18f / 113f);
-            batch.draw(doorFrames[idx], dx, toWorldY(dyTop, dh), dw, dh);
+            if (!isPlayerUnderDoor(d)) {
+                renderDoor(d);
+            }
         }
 
         for (Enemy e : enemies) {
@@ -1556,6 +1683,12 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             if (playerHurtTime > 0f) batch.setColor(1f, 0.55f, 0.55f, 1f);
             batch.draw(pFrame, px - pw / 2f, toWorldY(py - ph + 7f, ph), pw, ph);
             batch.setColor(Color.WHITE);
+        }
+
+        for (Door d : doors) {
+            if (isPlayerUnderDoor(d)) {
+                renderDoor(d);
+            }
         }
 
         for (FloatText ft : floatTexts) {
@@ -1633,7 +1766,7 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         }
         playerHud.render(shape, batch, portrait, Math.round(playerHp), playerMaxHp,
             Math.round(playerMp), Math.round(playerMaxMp), story.state.coins,
-            story.stats.level, story.stats.xp, story.stats.xpToNext());      // upper left
+            story.stats.level, story.stats.xp, story.stats.xpToNext(), story.state.difficulty);      // upper left
         inventory.render(shape, batch, hw, hh);                              // bag icon below the profile
         story.renderHud(shape, batch, uiFont);
 
