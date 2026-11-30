@@ -3,14 +3,39 @@ package com.dungeonbound.game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 
-import java.util.HashMap;
-import java.util.Map;
-
 public enum Lang {
+
     TL("tl", "Sandaling Pahinga", "NAKATIGIL",
             "Ipagpatuloy", "Mga Gamit", "Talaan ng Nilalang", "Mga Setting", "Bumalik sa Simula"),
     EN("en", "Taking a Break", "PAUSED",
             "Resume", "Items", "Creature Lore", "Settings", "Back to Start");
+    ;
+    // Localized strings used by DialogueRunner, StoryDirector, and ShopView
+    public static String t(String key) {
+        boolean tl = isTL();
+        switch (key) {
+            case "dlg.enter": return "[Enter] OK";
+            case "dlg.name_hint": return tl ? "Ilagay ang iyong pangalan..." : "Enter your name...";
+            case "dlg.nick_hint": return tl ? "Ilagay ang iyong palayaw..." : "Enter your nickname...";
+            case "npc.talk": return tl ? "[E] Kausapin" : "[E] Talk";
+            case "shop.title": return "BLACK MARKET";
+            case "shop.buy_btn": return tl ? "BILI" : "BUY";
+            case "shop.sell_btn": return tl ? "BENTA" : "SELL";
+            case "shop.back": return tl ? "[X / ESC] Bumalik" : "[X / ESC] Back";
+            case "shop.soon": return tl ? "Malapit na!" : "Coming soon!";
+            case "shop.nomoney": return tl ? "Kulang ang pesos!" : "Not enough pesos!";
+            case "shop.bought": return tl ? "Nabili: " : "Bought: ";
+            case "shop.noitem": return tl ? "Walang " : "No ";
+            case "shop.sold": return tl ? "Nabenta: " : "Sold: ";
+            case "shop.total": return tl ? "Kabuuan: \u20B1" : "Total: \u20B1";
+            case "shop.sell": return tl ? " (benta)" : " (sell)";
+            case "shop.owned": return tl ? " meron" : " owned";
+            case "shop.pesos": return "Pesos: \u20B1";
+            case "shop.req_prefix": return tl ? "Kailangan: " : "Need: ";
+            case "shop.kills": return tl ? "Talo" : "Kills";
+            default: return key;
+        }
+    }
 
     public final String code;
     public final String title;
@@ -37,43 +62,5 @@ public enum Lang {
 
     public static boolean isTL() {
         return get() == TL;
-    }
-
-    // ------------------------------------------------------------------ key based text (shop, dialogue, NPC)
-
-    private static final Map<String, String[]> TEXT = new HashMap<>();   // key -> {Tagalog, English}
-
-    private static void add(String key, String tl, String en) {
-        TEXT.put(key, new String[] {tl, en});
-    }
-
-    static {
-        // dialogue
-        add("dlg.enter",      "ENTER",                          "ENTER");
-        add("dlg.name_hint",  "Ano ang pangalan mo?",           "What is your name?");
-        add("dlg.nick_hint",  "Ano ang palayaw mo?",            "What is your nickname?");
-        // NPC
-        add("npc.talk",       "[E] Makipag-usap",               "[E] Talk");
-        // shop (Black Market)
-        add("shop.title",     "Itim na Pamilihan",              "Black Market");
-        add("shop.buy_btn",   "BILI",                           "BUY");
-        add("shop.sell_btn",  "BENTA",                          "SELL");
-        add("shop.back",      "< Bumalik (X / ESC)",            "< Back (X / ESC)");
-        add("shop.soon",      "Malapit na!",                    "Coming soon!");
-        add("shop.nomoney",   "Kulang ang pera!",               "Not enough pesos!");
-        add("shop.bought",    "Nabili: ",                       "Bought: ");
-        add("shop.sold",      "Naibenta: ",                     "Sold: ");
-        add("shop.noitem",    "Wala kang ",                     "You don't have ");
-        add("shop.sell",      " (benta)",                       " (sell)");
-        add("shop.owned",     " hawak",                         " owned");
-        add("shop.total",     "Kabuuan: \u20B1",                "Total: \u20B1");
-        add("shop.pesos",     "Pera: \u20B1",                   "Pesos: \u20B1");
-    }
-
-    /** Looks up a text by key in the current language. An unknown key comes back as the key itself, so it is easy to spot. */
-    public static String t(String key) {
-        String[] pair = TEXT.get(key);
-        if (pair == null) return key;
-        return isTL() ? pair[0] : pair[1];
     }
 }

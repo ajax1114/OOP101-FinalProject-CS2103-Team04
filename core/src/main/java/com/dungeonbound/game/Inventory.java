@@ -52,37 +52,19 @@ public class Inventory implements Disposable {
 
     /** One thing the player carries. */
     private static class Item {
-        final String id;
         final String name;
         final String description;
         final Category category;
         int count;
-        final String file;
         final Texture texture;
 
-        Item(String id, String name, String description, Category category, int count, String file) {
-            this.id = id;
+        Item(String name, String description, Category category, int count, String file) {
             this.name = name;
             this.description = description;
             this.category = category;
             this.count = count;
-            this.file = file;
             this.texture = new Texture(Gdx.files.internal(file));
             this.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest); // crisp pixel art
-        }
-    }
-
-    /** Makes a new stack of a known item id (ids are the ones the shop sells), or null if the id is unknown. */
-    private static Item create(String id, int count) {
-        switch (id) {
-            case "yellow_potion":
-                return new Item(id, "Yellow Potion", "A bottle of yellow potion.", Category.POTIONS, count, "dungeon/items/yellow_potion.png");
-            case "itak":
-                return new Item(id, "Itak", "A Filipino bolo knife.", Category.WEAPONS, count, "dungeon/items/itak.png");
-            case "sibat":
-                return new Item(id, "Sibat", "A Filipino spear.", Category.WEAPONS, count, "dungeon/items/sibat.png");
-            default:
-                return null;
         }
     }
 
@@ -119,9 +101,21 @@ public class Inventory implements Disposable {
             bagIcon = null;
         }
         // The starting items
-        items.add(create("yellow_potion", 1));
-        items.add(create("itak", 1));
-        items.add(create("sibat", 1));
+        items.add(new Item("Yellow Potion", "A bottle of yellow potion.", Category.POTIONS, 1, "dungeon/items/yellow_potion.png"));
+        items.add(new Item("Itak", "A Filipino bolo knife.", Category.WEAPONS, 1, "dungeon/items/itak.png"));
+        items.add(new Item("Sibat", "A Filipino spear.", Category.WEAPONS, 1, "dungeon/items/sibat.png"));
+
+        // Unlockable / shop items (hidden until owned)
+        items.add(new Item("SkyFlakes", "Crispy crackers for quick energy.", Category.FOODS, 0, "dungeon/items/skyflakes.png"));
+        items.add(new Item("Buns", "Soft warm bread rolls.", Category.FOODS, 0, "dungeon/items/buns.png"));
+        items.add(new Item("Kape", "Strong brewed coffee to stay sharp.", Category.FOODS, 0, "dungeon/items/kape.png"));
+        items.add(new Item("Siopao", "Steamed bun with savory filling.", Category.FOODS, 0, "dungeon/items/siopao.png"));
+        items.add(new Item("Balot", "Rich street delicacy for stamina.", Category.FOODS, 0, "dungeon/items/balot.png"));
+        items.add(new Item("Red Potion", "Restores health in battle.", Category.POTIONS, 0, "dungeon/items/potion_red.png"));
+        items.add(new Item("Green Potion", "Restores mana and vitality.", Category.POTIONS, 0, "dungeon/items/potion_green.png"));
+        items.add(new Item("Balisong", "Fast folding butterfly blade.", Category.WEAPONS, 0, "dungeon/items/balisong.png"));
+        items.add(new Item("Kalis", "Wavy-edged Moro sword.", Category.WEAPONS, 0, "dungeon/items/kalis.png"));
+        items.add(new Item("Kampilan", "Heavy traditional warrior sword.", Category.WEAPONS, 0, "dungeon/items/kampilan.png"));
         rebuildVisible();
     }
 
@@ -137,49 +131,6 @@ public class Inventory implements Disposable {
     /** Opens the item panel (used by the pause menu's "Items" button). */
     public void openPanel() {
         open = true;
-    }
-
-    // ------------------------------------------------------------------ item API (used by the shop)
-
-    /** How many of this item the player carries (0 if none). */
-    public int getCount(String id) {
-        for (Item it : items) if (it.id.equals(id)) return it.count;
-        return 0;
-    }
-
-    /** Adds qty of an item by id (the shop's ids: "itak", "sibat", "yellow_potion"). Unknown ids are ignored. */
-    public void addItem(String id, int qty) {
-        if (id == null || qty <= 0) return;
-        for (Item it : items) {
-            if (it.id.equals(id)) {
-                it.count += qty;
-                return;
-            }
-        }
-        Item made = create(id, qty);
-        if (made == null) return;
-        items.add(made);
-        rebuildVisible();
-    }
-
-    /** Removes qty of an item. Returns false (and changes nothing) if the player does not have that many. */
-    public boolean removeItem(String id, int qty) {
-        if (id == null || qty <= 0) return false;
-        for (int i = 0; i < items.size; i++) {
-            Item it = items.get(i);
-            if (!it.id.equals(id)) continue;
-            if (it.count < qty) return false;
-            it.count -= qty;
-            if (it.count == 0) {
-                items.removeIndex(i);
-                it.texture.dispose();
-                rebuildVisible();
-                selected = -1;
-                page = Math.min(page, pageCount() - 1);
-            }
-            return true;
-        }
-        return false;
     }
 
     // ------------------------------------------------------------------ layout
@@ -290,7 +241,7 @@ public class Inventory implements Disposable {
     private void rebuildVisible() {
         visible.clear();
         for (Item it : items) {
-            if (tab == Category.ALL || it.category == tab) visible.add(it);
+            if (it.count > 0 && (tab == Category.ALL || it.category == tab)) visible.add(it);
         }
     }
 
@@ -305,6 +256,46 @@ public class Inventory implements Disposable {
             selected = -1;
         }
     }
+
+    private Item findItem(String id) {
+        if (id == null) return null;
+        String normalized = id.replace('_', ' ');
+        for (Item it : items) {
+            if (it.name.equalsIgnoreCase(id) || it.name.equalsIgnoreCase(normalized)) {
+                return it;
+            }
+        }
+        return null;
+    }
+
+    /** Returns the count of the item with the given id (name or snake_case id). */
+    public int getCount(String id) {
+        Item it = findItem(id);
+        return it != null ? it.count : 0;
+    }
+
+    /** Adds the given quantity to the item with the specified id. */
+    public void addItem(String id, int qty) {
+        if (qty <= 0) return;
+        Item it = findItem(id);
+        if (it != null) {
+            it.count += qty;
+            rebuildVisible();
+        }
+    }
+
+    /** Removes the given quantity from the item with the specified id. Returns true if successful. */
+    public boolean removeItem(String id, int qty) {
+        if (qty <= 0) return false;
+        Item it = findItem(id);
+        if (it != null && it.count >= qty) {
+            it.count -= qty;
+            rebuildVisible();
+            return true;
+        }
+        return false;
+    }
+
 
     /** Draws icon, and the panel when open. The batch's projection must already be the HUD camera. */
     public void render(ShapeRenderer shape, SpriteBatch batch, float screenW, float screenH) {
