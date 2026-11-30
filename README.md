@@ -63,6 +63,8 @@ The editable art lives in `wiki-src/`. Rebuild the packed `assets/wiki/wiki.atla
 python tools/pack_wiki_atlas.py
 ```
 
+Animation sheets (`wiki-src/anim_<id>.png`) are horizontal strips of square `256x256` frames — the frame count varies per creature (the original five have 9, Berberoka/Balbal/Amalanhig have 4, taken from their reference GIFs). The packer splits them into `anim_<id>` regions with index `0..n` and refuses empty frames or frames that would be written out of order.
+
 ---
 
 ## How the Game Flows

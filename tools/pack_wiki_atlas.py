@@ -6,8 +6,8 @@ wiki-src/ and run this script whenever a card, blur card, or animation changes:
 
     python tools/pack_wiki_atlas.py
 
-Animation sheets are horizontal strips of nine 256x256 frames. They are split
-into individual regions named anim_<id> with index 0..8, matching the layout
+Animation sheets are horizontal strips of square 256x256 frames. They are split
+into individual regions named anim_<id> with index 0..n, matching the layout
 the game expects (LoreScreen.loadAnimation -> TextureAtlas.findRegions).
 """
 
@@ -21,7 +21,7 @@ from PIL import Image
 
 PAGE_SIZE = 2048
 PADDING = 2
-ANIM_FRAMES = 9
+FRAME_SIZE = 256
 
 
 @dataclass
@@ -52,10 +52,19 @@ def collect_regions(src_dir: str) -> list[Region]:
         name = os.path.splitext(filename)[0]
 
         if name.startswith("anim_"):
-            if image.width % ANIM_FRAMES != 0:
-                raise ValueError(f"{filename}: width {image.width} is not divisible by {ANIM_FRAMES}")
-            frame_w = image.width // ANIM_FRAMES
-            for i in range(ANIM_FRAMES):
+            # Frames are square and laid out in a row, so the sheet can hold any
+            # number of them: 9 for the original creatures, 4 for the ones built
+            # from the reference GIFs.
+            if image.height != FRAME_SIZE:
+                raise ValueError(
+                    f"{filename}: frame height {image.height} != expected {FRAME_SIZE}"
+                )
+            frame_w = image.height
+            if image.width % frame_w != 0:
+                raise ValueError(
+                    f"{filename}: width {image.width} is not a whole number of {frame_w}px frames"
+                )
+            for i in range(image.width // frame_w):
                 frame = image.crop((i * frame_w, 0, (i + 1) * frame_w, image.height))
                 # An empty frame makes the creature blink in and out of the lore screen.
                 if frame.getchannel("A").getextrema()[1] <= 10:

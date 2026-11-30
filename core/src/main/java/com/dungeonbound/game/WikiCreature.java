@@ -9,9 +9,8 @@ import java.util.List;
 /** Data ng bawat creature sa wiki. Dagdag lang ng bagong linya sa ALL para sa bagong card. */
 public final class WikiCreature {
 
-    /** Laki ng isang frame sa spritesheet (assets/wiki/anim_<id>.png), 9 frames na nakahilera. */
+    /** Laki ng isang frame sa spritesheet (wiki-src/anim_<id>.png), nakahilera na square frames. */
     public static final int FRAME_SIZE = 256;
-    public static final int FRAME_COUNT = 9;
 
     public final String id;        // gamitin ito sa WikiProgress.unlock("tiyanak")
     public final int number;       // 1 -> "001" (nakabakat na rin sa card art)
