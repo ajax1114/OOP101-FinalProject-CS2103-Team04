@@ -49,8 +49,8 @@ public class WikiMenuScreen implements Screen {
     private static final int VISIBLE = 3;
     private static final float LIFT = 18f;
 
-    /** Para sa testing lang: F1 = unlock all, F2 = lock all. Gawing false sa release. */
-    private static final boolean DEBUG_KEYS = false;
+    /** Para sa testing: F1 = unlock all, F2 = lock all (Reset). */
+    private static final boolean DEBUG_KEYS = true;
 
     /** Para sa testing lang: double click sa locked card = i-unlock agad (saved). Gawing false sa release. */
     private static final boolean DEBUG_DOUBLE_CLICK_UNLOCK = false;

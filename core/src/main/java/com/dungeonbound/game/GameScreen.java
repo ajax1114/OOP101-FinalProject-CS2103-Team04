@@ -202,6 +202,23 @@ public class GameScreen implements Screen {
     private int playerAtk = BASE_ATK;
     private int playerMatk = BASE_MATK;
     private int level = 0;
+    private boolean inTutorialMap = true;
+    private boolean tutorialBossDefeated = false;
+    /**
+     * The tutorial map is two rooms stacked vertically: the Tiyanak room on top (rows 0..21) and the
+     * starting room below it. TUTORIAL_ROOM_SHIFT is how many rows the starting room was pushed down.
+     * The starting room's top door (connect door) opens into the Tiyanak room; the portal at the top of the
+     * Tiyanak room leads to the main dungeon once the Tiyanak is defeated and Norsh has said goodbye.
+     */
+    private static final int TUTORIAL_ROOM_SHIFT = 19;
+    private static final int[] TUTORIAL_PLAYER_START = {13, 15 + TUTORIAL_ROOM_SHIFT};  // starting room
+    private static final int[] TUTORIAL_BOSS_START = {13, 10};                           // Tiyanak room
+    private static final int[] TUTORIAL_AREA = {4, 4, 19, 17};                           // Tiyanak room (gold tint)
+    private Door tutorialConnectDoor = null;   // starting room -> Tiyanak room
+    // The way out of the tutorial is a portal at the top of the Tiyanak room. It opens after Norsh's goodbye.
+    private float portalOpen = 0f, portalAnim = 0f;
+    private static final float PORTAL_X = 13f * 16f, PORTAL_Y = 6f * 16f + 8f;   // top-down map coordinates
+    private boolean swingPending = false;      // a sword swing is in progress (counted for the tutorial when it ends)
     private float cameraX, cameraY, zoom = 1.0f;
     private float playerHurtTime = 0f;
     private float attackCooldown = 0f;
@@ -214,6 +231,7 @@ public class GameScreen implements Screen {
     private static final float FOOTSTEP_INTERVAL = 0.3f;
     private boolean gameOverSoundPlayed = false;
     private boolean victorySoundPlayed = false;
+    private float lowHpSfxCooldown = 0f;
 
     // ---- touch controls, profile HUD, inventory, fireballs ----
     private static final float FIRE_COOLDOWN = 0.7f;  // seconds between fireballs
@@ -230,8 +248,11 @@ public class GameScreen implements Screen {
     private TextureRegion portrait;     // face shown in the profile picture
     private float playerMp = 50f;
     private final float playerMaxMp = 50f;
-    // Pesos live in story.state.coins (the quest reward and the shop use the same wallet; it starts at 0)
+// Pesos live in story.state.coins (the quest reward and the shop use the same wallet; it starts at 0)
+private static final int START_PESOS = 0;
+private int pesos = START_PESOS;            // money, shown as the peso sign in the HUD
     private float fireCooldown = 0f;
+   
 
     // ---- XP and level (rewards for defeating enemies) ----
     // Level and XP live in story.stats (same 100 / 150 / 200 ... curve; quest rewards add XP there too)
@@ -241,6 +262,9 @@ public class GameScreen implements Screen {
     private final Vector2 touchTmp = new Vector2();
     private Door promptDoor = null;                                 // closed door near the player (null = none)
     private LevelUpWindow levelUpWindow;                             // pick a stat every time the player levels up
+    private final InfoPanel infoPanel = new InfoPanel();            // top-right info panel (boss portrait, stats, remaining count)
+    private final CardUnlockModal cardUnlockModal = new CardUnlockModal(); // creature card unlock visual modal
+    private float levelUpDelay = 0f;                                 // brief star burst flourish before opening 3 cards
     private StoryDirector story;                                     // Chapter 1 story flow: Norsh's dialogue, quest, scroll, Leo's shop
     private TutorialManager tutorial;                                // "learn by doing" key prompts, shown after the intro dialogue
     private int pendingLevelUps = 0;                                 // level-ups that still wait for a choice
@@ -303,7 +327,7 @@ public class GameScreen implements Screen {
         bannerFont = createFont(28);
         titleFont = createFont(40);
 
-        tileAtlas = getTex("map/tiles.png");
+        tileAtlas = getTex(inTutorialMap ? "map/tutorial_tiles.png" : "map/tiles.png");
         doorFrames = splitStrip(getTex("map/DoorAnimation.png"), 9);
         if (assets != null && assets.isLoaded("enemies/enemies.atlas", TextureAtlas.class)) {
             enemyAtlas = assets.get("enemies/enemies.atlas", TextureAtlas.class);
@@ -321,9 +345,28 @@ public class GameScreen implements Screen {
         levelUpWindow = new LevelUpWindow(uiFont);
         inventory = new Inventory(uiFont);
         story = new StoryDirector(hudViewport, batch, inventory);
+        story.setCardUnlockHandler(
+            () -> cardUnlockModal.open("tiyanak"),
+            () -> !cardUnlockModal.isOpen()
+        );
         tutorial = new TutorialManager();
-        int[] guideTile = nearestWalkable(PLAYER_START[0] + 3, PLAYER_START[1]);   // Norsh waits near where the player wakes up
-        story.setGuide(guideTile[0] * TILE + 8f, guideTile[1] * TILE + 8f);
+        int startTileX = inTutorialMap ? TUTORIAL_PLAYER_START[0] : PLAYER_START[0];
+        int startTileY = inTutorialMap ? TUTORIAL_PLAYER_START[1] : PLAYER_START[1];
+        int[] guideStart = nearestWalkable(startTileX + 2, startTileY);
+        story.setGuide(guideStart[0] * TILE + 8f, guideStart[1] * TILE + 8f);
+        if (inTutorialMap) {
+            // Norsh leads the player to a spot just below the Tiyanak room's door (far enough not to wake the Tiyanak)
+            int[] goal = nearestWalkable(13, 2 + TUTORIAL_ROOM_SHIFT + 6);
+            story.setGuideGoal(goal[0] * TILE + 8f, goal[1] * TILE + 8f);
+            // ...and first walks a lap round the starting room (the player follows him); tile coordinates of the room
+            int[][] lap = {{19, 11}, {19, 19}, {7, 19}, {7, 11}};
+            float[][] tour = new float[lap.length][];
+            for (int i = 0; i < lap.length; i++) {
+                int[] t = nearestWalkable(lap[i][0], lap[i][1] + TUTORIAL_ROOM_SHIFT);
+                tour[i] = new float[]{t[0] * TILE + 8f, t[1] * TILE + 8f};
+            }
+            story.setGuideTour(tour);
+        }
         buttons = new ActionButtons(hudViewport);
         fireballs = new Fireballs();
         portrait = new TextureRegion(playerFrames.get("down")[0], 22, 28, 56, 56); // head and shoulders
@@ -362,7 +405,13 @@ public class GameScreen implements Screen {
     }
 
     private void loadMap() {
-        JsonValue root = new JsonReader().parse(Gdx.files.internal("map/map.json"));
+        drawTiles.clear();
+        doors.clear();
+        trapTiles.clear();
+        tileRegions.clear();
+        tutorialConnectDoor = null;
+
+        JsonValue root = new JsonReader().parse(Gdx.files.internal(inTutorialMap ? "map/tutorial_map.json" : "map/map.json"));
         mapWidth = root.getInt("mapWidth");
         mapHeight = root.getInt("mapHeight");
         worldHeight = mapHeight * TILE;
@@ -376,7 +425,7 @@ public class GameScreen implements Screen {
             List<Tile> layerTiles = new ArrayList<>();
             boolean solid = isSolidLayer(name);
             boolean isTraps = name.trim().equalsIgnoreCase("traps");
-            boolean isBaseFloor = name.equalsIgnoreCase("New layer");
+            boolean isBaseFloor = inTutorialMap ? name.equalsIgnoreCase("floor") : name.equalsIgnoreCase("New layer");
             boolean isDoorLayer = name.equalsIgnoreCase("door wall open");
             boolean isDoorDetailsLayer = name.trim().equalsIgnoreCase("details wall/ doors");
 
@@ -385,7 +434,7 @@ public class GameScreen implements Screen {
                 int id = tile.getInt("id");
                 int x = tile.getInt("x");
                 int y = tile.getInt("y");
-                boolean skipStaticDoorFrame = (isDoorLayer || isDoorDetailsLayer) && isStaticDoorFrameTile(id);
+                boolean skipStaticDoorFrame = !inTutorialMap && (isDoorLayer || isDoorDetailsLayer) && isStaticDoorFrameTile(id);
                 if (!skipStaticDoorFrame) {
                     layerTiles.add(new Tile(id, x, y));
                 }
@@ -393,7 +442,7 @@ public class GameScreen implements Screen {
                 if (x >= 0 && y >= 0 && x < mapWidth && y < mapHeight) {
                     if (solid) wall[x][y] = true;
                     if (isTraps) trapTiles.add((((long) y) << 32) | (x & 0xffffffffL));
-                    if (isBaseFloor && (id == 0 || id == 1)) floor[x][y] = true;
+                    if (isBaseFloor && (inTutorialMap ? id == 63 : (id == 0 || id == 1))) floor[x][y] = true;
                     if (isDoorLayer && id == 78) {
                         doors.add(new Door(x * TILE, y * TILE, 2 * TILE, 2 * TILE));
                     }
@@ -407,18 +456,32 @@ public class GameScreen implements Screen {
             drawTiles.addAll(parsedLayers.get(li));
         }
 
-        // ---- Level 3 corridor runtime collision patch ----
-        // Connect Level 3's exit above door (28,19) both LEFT (x=20..27 -> Level 1)
-        // and RIGHT (x=30..39 -> Level 4 Manananggal chamber) along a 2-tile corridor (y=18..19).
-        // Keeping y=17 and y=20 blocked prevents walking into the black void above/below.
-        for (int bx = 20; bx <= 39; bx++) {
-            for (int by = 18; by <= 19; by++) {
-                if (bx >= 0 && by >= 0 && bx < mapWidth && by < mapHeight) {
-                    floor[bx][by] = true;
-                    wall[bx][by] = false;
+        if (inTutorialMap) {
+            // Block the molten lava troughs along the top wall of both rooms
+            for (int lx : new int[]{7, 8, 9, 17, 18, 19}) {
+                if (lx < mapWidth && 4 < mapHeight) wall[lx][4] = true;
+                if (lx < mapWidth && 4 + TUTORIAL_ROOM_SHIFT < mapHeight) wall[lx][4 + TUTORIAL_ROOM_SHIFT] = true;
+            }
+            // Door between the starting room and the Tiyanak room (top-center of the starting room)
+            int connectY = 2 + TUTORIAL_ROOM_SHIFT;
+            tutorialConnectDoor = new Door(12 * TILE, connectY * TILE, 2 * TILE, 2 * TILE);
+            doors.add(tutorialConnectDoor);
+            for (int dx = 12; dx <= 13; dx++) {
+                for (int dy = connectY; dy <= connectY + 1; dy++) floor[dx][dy] = true;
+            }
+        } else {
+            // ---- Level 3 corridor runtime collision patch ----
+            // Connect Level 3's exit above door (28,19) both LEFT (x=20..27 -> Level 1)
+            // and RIGHT (x=30..39 -> Level 4 Manananggal chamber) along a 2-tile corridor (y=18..19).
+            // Keeping y=17 and y=20 blocked prevents walking into the black void above/below.
+            for (int bx = 20; bx <= 39; bx++) {
+                for (int by = 18; by <= 19; by++) {
+                    if (bx >= 0 && by >= 0 && bx < mapWidth && by < mapHeight) {
+                        floor[bx][by] = true;
+                        wall[bx][by] = false;
+                    }
                 }
             }
-        }
 
         // ---- Manananggal -> Tikbalang hallway runtime collision patch ----
         // The hallway leaving the Manananggal chamber to the east (x=53..57) is drawn 2 tiles tall (floor on
@@ -440,6 +503,7 @@ public class GameScreen implements Screen {
                 floor[bx][37] = true;
                 wall[bx][37] = false;
             }
+        }
         }
 
         // Clear static wall collision on door cells; the Door objects handle blocking until opened.
@@ -540,6 +604,7 @@ public class GameScreen implements Screen {
     /** Starts (or restarts) the game: the player stands in the first room and only the Tiyanak boss is waiting. */
     private void beginLevel(int n) {
         level = n;
+        tutorialBossDefeated = false;
         if (fireballs != null) fireballs.clear();
         enemies.clear();
         for (int i = 0; i < smallSpawned.length; i++) smallSpawned[i] = false;
@@ -547,10 +612,13 @@ public class GameScreen implements Screen {
             d.open = 0f;
             d.opening = false;
         }
-        int[] playerStart = nearestWalkable(PLAYER_START[0], PLAYER_START[1]);
+        int startTileX = inTutorialMap ? TUTORIAL_PLAYER_START[0] : PLAYER_START[0];
+        int startTileY = inTutorialMap ? TUTORIAL_PLAYER_START[1] : PLAYER_START[1];
+        int[] playerStart = nearestWalkable(startTileX, startTileY);
         px = playerStart[0] * TILE + 8f;
         py = playerStart[1] * TILE + 8f;
 
+        portalOpen = 0f;
         spawnBoss(level, false);
         spawnRoamers();
         stageBanner = 2.6f;
@@ -558,9 +626,24 @@ public class GameScreen implements Screen {
         updateCamera(true);
     }
 
+    /** Transitions out of the tutorial room into the main dungeon (map/map.json). */
+    private void enterMainDungeon() {
+        if (!inTutorialMap) return;
+        inTutorialMap = false;
+        story.dismissGuide();
+        zoom = 1.0f;          // the tutorial forces a close-up camera; the main dungeon starts at the normal zoom
+        portalOpen = 0f;
+        tileAtlas = getTex("map/tiles.png");
+        loadMap();
+        beginLevel(tutorialBossDefeated ? 1 : 0);
+        if (level == WITH_BOSS_STAGE) spawnStageSmalls(level);
+    }
+
     /** Puts the boss of this stage in its room. withEffect = it fades in (used when the previous boss was beaten). */
     private void spawnBoss(int stage, boolean withEffect) {
-        int[] safe = nearestWalkable(BOSS_SPAWNS[stage][0], BOSS_SPAWNS[stage][1], 7f);
+        int bx = (inTutorialMap && stage == 0) ? TUTORIAL_BOSS_START[0] : BOSS_SPAWNS[stage][0];
+        int by = (inTutorialMap && stage == 0) ? TUTORIAL_BOSS_START[1] : BOSS_SPAWNS[stage][1];
+        int[] safe = nearestWalkable(bx, by, 7f);
         Enemy boss = new Enemy(KEYS[stage], safe[0] * TILE + 8f, safe[1] * TILE + 8f);
         boss.boss = true;
         boss.name = TYPES[stage];
@@ -604,6 +687,7 @@ public class GameScreen implements Screen {
 
     /** Scatters the roaming small creatures over the map. They are awake from the start and move on their own. */
     private void spawnRoamers() {
+        if (inTutorialMap) return;   // the tutorial has no small creatures
         for (int[] r : ROAMERS) {
             int[] safe = nearestWalkable(r[0], r[1], 7f);
             Enemy e = createSmall(SMALL_KEYS[r[2]], safe[0] * TILE + 8f, safe[1] * TILE + 8f);
@@ -677,18 +761,37 @@ public class GameScreen implements Screen {
         return new int[]{bestX, bestY};
     }
 
+    /** The part of the map the camera may show (top-down pixels): minX, minY, maxX, maxY. The tutorial hides the black border around its rooms. */
+    private float[] cameraBounds() {
+        if (inTutorialMap) {
+            return new float[]{3f * TILE, 2f * TILE, 24f * TILE, 42f * TILE};   // both rooms' walls, nothing outside them
+        }
+        return new float[]{0f, 0f, mapWidth * TILE, mapHeight * TILE};
+    }
+
+    /** Smallest zoom at which the camera view fits inside the bounds (the tutorial never zooms out past this; 0 = no limit). */
+    private float fitZoom() {
+        if (!inTutorialMap) return 0f;
+        float[] b = cameraBounds();
+        return Math.max(worldViewport.getWorldWidth() / (b[2] - b[0]), worldViewport.getWorldHeight() / (b[3] - b[1]));
+    }
+
     private void setZoom(float value) {
-        zoom = Math.max(0.65f, Math.min(2.25f, value));
+        float fit = fitZoom();
+        zoom = Math.max(Math.max(0.65f, fit), Math.min(Math.max(2.25f, fit * 1.6f), value));
         updateCamera(false);
     }
 
     private void updateCamera(boolean snap) {
+        float fit = fitZoom();
+        if (zoom < fit) zoom = fit;     // tutorial: full close-up, the black outside of the map is never visible
+        float[] b = cameraBounds();
         float visibleW = worldViewport.getWorldWidth() / zoom;
         float visibleH = worldViewport.getWorldHeight() / zoom;
         float targetX = px - visibleW / 2f;
         float targetY = py - visibleH / 2f;
-        targetX = Math.max(0f, Math.min(Math.max(0f, mapWidth * TILE - visibleW), targetX));
-        targetY = Math.max(0f, Math.min(Math.max(0f, mapHeight * TILE - visibleH), targetY));
+        targetX = Math.max(b[0], Math.min(Math.max(b[0], b[2] - visibleW), targetX));
+        targetY = Math.max(b[1], Math.min(Math.max(b[1], b[3] - visibleH), targetY));
         if (snap) {
             cameraX = targetX;
             cameraY = targetY;
@@ -730,6 +833,8 @@ public class GameScreen implements Screen {
                 gameOver = false;
                 gameOverSoundPlayed = false;
                 victorySoundPlayed = false;
+                lowHpSfxCooldown = 0f;
+                AudioManager.getInstance().playMusic("audio/bgm_battle.wav", true, 0.65f);
                 beginLevel(0);
             }
             return;
@@ -737,10 +842,19 @@ public class GameScreen implements Screen {
 
         // story flow: intro dialogue, quest panel, scroll / shop trip. The level-up window counts as an open window.
         story.startIntroOnce();
+        story.setDeathScenePlaying(anyEnemyDying());   // Norsh's goodbye waits until the death animation is over
         story.update(dt, inventory.isOpen() || levelUpWindow.isOpen(), px, py);
+        pesos = story.state.coins;
         syncLevelUps();   // quest rewards give XP too
 
-        // LEVEL UP! window: the game waits until the player has picked a stat
+        // LEVEL UP! window: let the star burst play for ~0.65s first, then freeze and open cards
+        if (levelUpDelay > 0f) {
+            levelUpDelay -= dt;
+            buttons.pollSword();
+            buttons.pollFire();
+            return;
+        }
+
         if (pendingLevelUps > 0 && !levelUpWindow.isOpen() && !story.blocksGame()) {
             levelUpWindow.open(story.stats.level - pendingLevelUps + 1, playerAtk, playerMatk, playerMaxHp, pendingLevelUps - 1);
         }
@@ -751,8 +865,15 @@ public class GameScreen implements Screen {
             if (choice != null) applyLevelUpChoice(choice);
             return;
         }
+        if (cardUnlockModal.isOpen()) {
+            buttons.pollSword();
+            buttons.pollFire();
+            cardUnlockModal.update(dt);
+            return;
+        }
 
         boolean inventoryWasOpen = inventory.isOpen();
+        if (Gdx.input.isKeyJustPressed(Keys.H)) infoPanel.toggleHidden();
         if (!story.blocksGame()) inventory.update(hudViewport);  // I / tap the bag opens it; ESC closes it (not during a dialogue, the quest panel or the shop)
         if (Gdx.input.isKeyJustPressed(Keys.ESCAPE) && !inventoryWasOpen && !story.escapeUsed()) {   // ESC may just have closed the quest panel / shop
             openPauseMenu();
@@ -766,9 +887,11 @@ public class GameScreen implements Screen {
             setZoom(zoom / 1.12f);
         }
 
-        if (inventory.isOpen()) { // pause gameplay while the inventory panel is open
+        if (story.blocksGame() || inventory.isOpen()) { // pause gameplay while story UI or inventory panel is open
             buttons.pollSword();   // throw away taps made on the buttons meanwhile
             buttons.pollFire();
+            advanceDeathScenes(dt);      // a dying enemy finishes its death animation even while a dialogue is open
+            settleDeaths();
             tickTutorial(dt, 0f, 0f, false, false, false);   // the "open your bag" step is done here
             return;
         }
@@ -785,22 +908,41 @@ public class GameScreen implements Screen {
             if (ft.time > 1.4f) floatTexts.remove(i);
         }
         if (playerHurtTime > 0f) playerHurtTime = Math.max(0f, playerHurtTime - dt);
+        if (lowHpSfxCooldown > 0f) lowHpSfxCooldown = Math.max(0f, lowHpSfxCooldown - dt);
         if (attackCooldown > 0f) attackCooldown = Math.max(0f, attackCooldown - dt);
-        if (playerAttackTime > 0f) playerAttackTime = Math.max(0f, playerAttackTime - dt);
+        if (playerAttackTime > 0f) {
+            playerAttackTime = Math.max(0f, playerAttackTime - dt);
+            if (playerAttackTime <= 0f && swingPending) { // one full swing is enough for the sword practice
+                swingPending = false;
+                story.markAttacked();
+            }
+        }
         if (trapDamageCooldown > 0f) trapDamageCooldown = Math.max(0f, trapDamageCooldown - dt);
 
-        boolean up = Gdx.input.isKeyPressed(Keys.W) || Gdx.input.isKeyPressed(Keys.UP);
-        boolean down = Gdx.input.isKeyPressed(Keys.S) || Gdx.input.isKeyPressed(Keys.DOWN);
-        boolean left = Gdx.input.isKeyPressed(Keys.A) || Gdx.input.isKeyPressed(Keys.LEFT);
-        boolean right = Gdx.input.isKeyPressed(Keys.D) || Gdx.input.isKeyPressed(Keys.RIGHT);
+        DungeonBound.ControlScheme scheme = DungeonBound.getControlSchemePref();
+        boolean up = false, down = false, left = false, right = false;
+        if (scheme == DungeonBound.ControlScheme.WASD) {
+            up = Gdx.input.isKeyPressed(Keys.W);
+            down = Gdx.input.isKeyPressed(Keys.S);
+            left = Gdx.input.isKeyPressed(Keys.A);
+            right = Gdx.input.isKeyPressed(Keys.D);
+        } else if (scheme == DungeonBound.ControlScheme.ARROWS) {
+            up = Gdx.input.isKeyPressed(Keys.UP);
+            down = Gdx.input.isKeyPressed(Keys.DOWN);
+            left = Gdx.input.isKeyPressed(Keys.LEFT);
+            right = Gdx.input.isKeyPressed(Keys.RIGHT);
+        }
 
         float dx = (right ? 1f : 0f) - (left ? 1f : 0f);
         float dy = (down ? 1f : 0f) - (up ? 1f : 0f);
-        Vector2 stick = joystick.update(hudViewport);
-        dx += stick.x;
-        dy -= stick.y; // the joystick's y points up, the dungeon's y points down
+        if (scheme == DungeonBound.ControlScheme.TOUCH) {
+            Vector2 stick = joystick.update(hudViewport);
+            dx += stick.x;
+            dy -= stick.y; // the joystick's y points up, the dungeon's y points down
+        }
         float len = (float) Math.hypot(dx, dy);
         if (len > 0f) {
+            story.markMoved();
             dx /= len;
             dy /= len;
             aimX = dx; // fireballs fly where the player last walked
@@ -828,24 +970,27 @@ public class GameScreen implements Screen {
         int playerTileY = (int) Math.floor(py / TILE);
         long playerTileKey = (((long) playerTileY) << 32) | (playerTileX & 0xffffffffL);
         if (trapTiles.contains(playerTileKey) && trapDamageCooldown <= 0f) {
-            playerHp = Math.max(0f, playerHp - 8f);
             trapDamageCooldown = 48f / 60f;
-            playerHurtTime = 12f / 60f;
-            AudioManager.getInstance().playPlayerHurt();
-            if (playerHp <= 0f) {
-                gameOver = true;
-                if (!gameOverSoundPlayed) {
-                    AudioManager.getInstance().playGameOver();
-                    gameOverSoundPlayed = true;
-                }
-            }
+            hurtPlayer(8f);
         }
 
-        boolean swordPressed = Gdx.input.isKeyPressed(Keys.SPACE) | buttons.pollSword();
-        boolean firePressed = Gdx.input.isKeyJustPressed(Keys.F) | buttons.pollFire();
+        boolean swordPressed = false;
+        boolean firePressed = false;
+         scheme = DungeonBound.getControlSchemePref();
+        if (scheme == DungeonBound.ControlScheme.WASD) {
+            swordPressed = Gdx.input.isKeyPressed(Keys.SPACE) | buttons.pollSword();
+            firePressed = Gdx.input.isKeyJustPressed(Keys.F) | buttons.pollFire();
+        } else if (scheme == DungeonBound.ControlScheme.ARROWS) {
+            swordPressed = Gdx.input.isButtonJustPressed(com.badlogic.gdx.Input.Buttons.LEFT) | buttons.pollSword();
+            firePressed = (Gdx.input.isButtonJustPressed(com.badlogic.gdx.Input.Buttons.RIGHT) || Gdx.input.isKeyJustPressed(Keys.F)) | buttons.pollFire();
+        } else {
+            swordPressed = buttons.pollSword();
+            firePressed = buttons.pollFire();
+        }
         boolean swung = false, cast = false, openedDoor = false;   // told to the tutorial at the end of the frame
 
         if (swordPressed && attackCooldown <= 0f) {
+            swingPending = true;
             attackCooldown = 28f / 60f;
             swung = true;
             playerAttackTime = 0.42f;
@@ -861,6 +1006,7 @@ public class GameScreen implements Screen {
         if (fireCooldown > 0f) fireCooldown = Math.max(0f, fireCooldown - dt);
         playerMp = Math.min(playerMaxMp, playerMp + MP_REGEN * dt);
         if (firePressed && fireCooldown <= 0f && playerMp >= FIRE_MP_COST) {
+            story.markFired();
             playerMp -= FIRE_MP_COST;
             cast = true;
             fireCooldown = FIRE_COOLDOWN;
@@ -887,6 +1033,7 @@ public class GameScreen implements Screen {
         if (openPressed && nearest != null) {
             openedDoor = true;
             nearest.opening = true;
+            if (nearest == tutorialConnectDoor) story.markDoorOpened();
             AudioManager.getInstance().playDoorOpen();
         }
 
@@ -896,12 +1043,27 @@ public class GameScreen implements Screen {
             }
         }
 
-        // small creatures wake up when the player comes near their spot
-        for (int i = 0; i < SMALL_SPAWNS.length; i++) {
-            if (smallSpawned[i] || SMALL_SPAWNS[i][3] == WITH_BOSS_STAGE) continue; // those come with their boss
-            float sx = SMALL_SPAWNS[i][0] * TILE + 8f;
-            float sy = SMALL_SPAWNS[i][1] * TILE + 8f;
-            if (Math.hypot(px - sx, py - sy) < SMALL_TRIGGER) spawnSmall(i);
+        // The exit portal opens once the Tiyanak is down and Norsh has said goodbye; walking into it enters the main dungeon
+        if (inTutorialMap) {
+            portalAnim += dt;
+            if (tutorialBossDefeated && story.isFarewellDone()) {
+                if (portalOpen <= 0f) AudioManager.getInstance().playDoorOpen();
+                portalOpen = Math.min(1f, portalOpen + dt / 1.2f);
+            }
+            if (portalOpen >= 1f && Math.hypot(px - PORTAL_X, py - PORTAL_Y) < 14.0) {
+                enterMainDungeon();
+                return;
+            }
+        }
+
+        // small creatures wake up when the player comes near their spot (main dungeon only)
+        if (!inTutorialMap) {
+            for (int i = 0; i < SMALL_SPAWNS.length; i++) {
+                if (smallSpawned[i] || SMALL_SPAWNS[i][3] == WITH_BOSS_STAGE) continue; // those come with their boss
+                float sx = SMALL_SPAWNS[i][0] * TILE + 8f;
+                float sy = SMALL_SPAWNS[i][1] * TILE + 8f;
+                if (Math.hypot(px - sx, py - sy) < SMALL_TRIGGER) spawnSmall(i);
+            }
         }
 
         float enemySpeed = 0.72f * 60f * dt;
@@ -974,6 +1136,30 @@ public class GameScreen implements Screen {
             }
         }
 
+        settleDeaths();
+
+        tickTutorial(dt, dx, dy, swung, cast, openedDoor);
+        updateCamera(false);
+    }
+
+    /** Enemies that are dying keep playing their death animation even while a dialogue or window pauses the world. */
+    private void advanceDeathScenes(float dt) {
+        for (Enemy e : enemies) {
+            if (e.dead || !e.dying) continue;
+            e.animTime += dt;
+            e.deathTime += dt;
+            int dieLen = e.die == null ? 0 : e.die.length;
+            if (dieLen == 0 || e.deathTime > Math.max(0.65f, dieLen * 0.075f)) e.dead = true;
+        }
+    }
+
+    private boolean anyEnemyDying() {
+        for (Enemy e : enemies) if (e.dying && !e.dead) return true;
+        return false;
+    }
+
+    /** Removes the enemies whose death scene is over and handles a fallen boss (reward, next boss). */
+    private void settleDeaths() {
         boolean bossDown = false;
         for (Enemy e : enemies) {
             if (e.dead && e.boss) bossDown = true;
@@ -983,7 +1169,10 @@ public class GameScreen implements Screen {
             // reward: some HP back and full MP, then the next boss appears
             playerHp = Math.min(playerMaxHp, playerHp + BOSS_HEAL);
             playerMp = playerMaxMp;
-            if (level < TYPES.length - 1) {
+            if (inTutorialMap) {
+                tutorialBossDefeated = true;
+                AudioManager.getInstance().playLevelUp();
+            } else if (level < TYPES.length - 1) {
                 level++;
                 AudioManager.getInstance().playLevelUp();
                 spawnBoss(level, true);
@@ -997,9 +1186,6 @@ public class GameScreen implements Screen {
                 }
             }
         }
-
-        tickTutorial(dt, dx, dy, swung, cast, openedDoor);
-        updateCamera(false);
     }
 
     /** Level-ups can come from kills or from quest rewards (both add XP in story.stats): queue the stat-choice window for each. */
@@ -1007,11 +1193,16 @@ public class GameScreen implements Screen {
         if (story.stats.level > knownLevel) {
             pendingLevelUps += story.stats.level - knownLevel;
             knownLevel = story.stats.level;
+            levelUpDelay = 0.65f; // let the star / sun flourish establish first
         }
     }
 
     /** Feeds the interactive tutorial. It starts only after the intro dialogue, and TAB skips it. */
     private void tickTutorial(float dt, float dirX, float dirY, boolean attacked, boolean castFire, boolean doorOpened) {
+        if (inTutorialMap) {                       // Norsh's script already teaches every step in order; the key prompts would repeat it
+            if (tutorial.isActive()) tutorial.skip();
+            return;
+        }
         if (!story.isIntroDone()) return;
         tutorial.update(dt, dirX, dirY, attacked, castFire, inventory.isOpen(), doorOpened, story.nearGuide(px, py));
     }
@@ -1124,6 +1315,7 @@ public class GameScreen implements Screen {
     private void giveReward(Enemy e) {
         int amount = rewardFor(e);
         story.state.coins += amount;
+        pesos = story.state.coins;
         floatTexts.add(new FloatText(e.x, e.y - e.size * 0.9f, "+" + amount + " XP  +\u20B1" + amount));
         story.stats.addXp(amount, "kill");   // level 1 -> 2: 100 XP, 2 -> 3: 150 ... ; the story plays the level-up sound + sun burst
         syncLevelUps();                      // the LEVEL UP! window opens on the next frame
@@ -1153,16 +1345,39 @@ public class GameScreen implements Screen {
         AudioManager.getInstance().playBtnSelect();
     }
 
+    private void hurtPlayer(float dmg) {
+        playerHp = Math.max(0f, playerHp - dmg);
+        playerHurtTime = 12f / 60f;
+        AudioManager.getInstance().playPlayerHurt();
+        if (playerHp <= 0f) {
+            gameOver = true;
+            if (!gameOverSoundPlayed) {
+                AudioManager.getInstance().stopMusic();
+                AudioManager.getInstance().playGameOver();
+                gameOverSoundPlayed = true;
+            }
+        } else if (playerHp <= 30f && lowHpSfxCooldown <= 0f) {
+            AudioManager.getInstance().playLowHp();
+            lowHpSfxCooldown = 3.5f;
+        }
+    }
+
     /** Hurts an enemy (sword or fireball). When its HP is gone it starts dying. */
     private void damageEnemy(Enemy e, float damage) {
         e.hp -= damage;
         e.hitFlash = 7f / 60f;
         if (e.brain != null && !e.alerted) e.alerted = true;   // roaming creatures fight back when hit
+        story.onEnemyHit();
         if (e.hp <= 0f && !e.dying) {
             e.dying = true;
             e.deathTime = 0f;
             e.action = "die";
-            if (e.boss) WikiProgress.unlock(e.type);
+            if (e.boss) {
+                boolean newly = WikiProgress.unlock(e.type);
+                if (newly && !inTutorialMap) {
+                    cardUnlockModal.open(e.type);
+                }
+            }
             giveReward(e);
             story.onEnemyKilled(e.type);     // quest objectives, Norsh's goodbye after the first Tiyanak, "continue your journey"
             if (e.boss) tutorial.skip();     // the player is past the tutorial now
@@ -1182,7 +1397,10 @@ public class GameScreen implements Screen {
                     inventory.openPanel();
                     db.setScreen(this, false);
                 },
-                () -> db.setScreen(new WikiMenuScreen(db, 0, this::openPauseMenu)),
+                () -> {
+                    story.notifyBestiaryOpened();
+                    db.setScreen(new WikiMenuScreen(db, 0, this::openPauseMenu));
+                },
                 () -> {
                     dispose();
                     db.setScreen(new StartMenuScreen(db));
@@ -1232,8 +1450,13 @@ public class GameScreen implements Screen {
             }
         });
         Gdx.input.setInputProcessor(input);
-        // Start BGM + ambience when entering GameScreen
-        AudioManager.getInstance().playMusic("audio/bgm_title.mp3", true, 0.7f);
+        if (DungeonBound.consumeTutorialReplay()) {
+            story.replayTutorial();
+        } else {
+            story.startIntroOnce();
+        }
+        // Start battle BGM + ambience when entering GameScreen
+        AudioManager.getInstance().playMusic("audio/bgm_battle.wav", true, 0.65f);
         AudioManager.getInstance().playAmbience("audio/amb_crickets.wav", true, 0.4f);
     }
 
@@ -1259,7 +1482,7 @@ public class GameScreen implements Screen {
             }
         }
 
-        int[] area = AREAS[level];
+        int[] area = inTutorialMap ? TUTORIAL_AREA : AREAS[level];
         drawRect(area[0] * TILE, toWorldY((area[1] + area[3]) * TILE, 0f),
             area[2] * TILE, area[3] * TILE, new Color(230f / 255f, 180f / 255f, 80f / 255f, 18f / 255f));
 
@@ -1326,9 +1549,10 @@ public class GameScreen implements Screen {
         float pTime = playerAttackTime > 0f ? Math.max(0f, 0.42f - playerAttackTime) : playerAnimTime;
         float pFps = playerAttackTime > 0f ? 14f : 10f;
         TextureRegion pFrame = getAnimFrame(pAnim, pTime, pFps);
+        float pw = playerAttackTime > 0f ? 50f : (facing == 1 ? 38f : 34f);
+        float ph = playerAttackTime > 0f ? 50f : (facing == 1 ? 54f : 46f);
+        story.renderWorldBehindPlayer(batch, worldHeight, px, py);    // level-up sun, BEHIND the player
         if (pFrame != null) {
-            float pw = playerAttackTime > 0f ? 50f : (facing == 1 ? 38f : 34f);
-            float ph = playerAttackTime > 0f ? 50f : (facing == 1 ? 54f : 46f);
             if (playerHurtTime > 0f) batch.setColor(1f, 0.55f, 0.55f, 1f);
             batch.draw(pFrame, px - pw / 2f, toWorldY(py - ph + 7f, ph), pw, ph);
             batch.setColor(Color.WHITE);
@@ -1342,9 +1566,16 @@ public class GameScreen implements Screen {
         }
 
         fireballs.render(batch, worldHeight);
-        story.renderWorld(batch, worldHeight, pFrame, smallFont, px, py, level);   // Norsh, "talk" prompt, level-up sun on the player
+
+        TextureRegion[] downFrames = playerFrames.get("down");
+        TextureRegion flashFrame = pFrame != null ? pFrame
+            : (downFrames != null && downFrames.length > 0 ? downFrames[0] : null);
+        // Norsh, "talk" prompt and the level-up flash on the player (called ONCE: it used to be called twice)
+        story.renderWorld(batch, worldHeight, flashFrame, smallFont, px, py, level, pw, ph);
 
         batch.end();
+
+        if (inTutorialMap && portalOpen > 0f) drawPortal();
 
         // interactive tutorial in the world: key-cap above the player, arrow on Norsh / the door
         if (story.isIntroDone() && !story.blocksGame() && tutorial.isActive()) {
@@ -1373,17 +1604,38 @@ public class GameScreen implements Screen {
         float hw = hudViewport.getWorldWidth();
         float hh = hudViewport.getWorldHeight();
 
-        batch.begin();
-        drawInfoPanel();   // level / enemies / controls: bottom, next to the joystick
-        batch.end();
+        if (!inTutorialMap) {
+            boolean bossAwake = false;
+            for (Enemy e : enemies) {
+                if (!e.boss || e.dead || e.isAppearing()) continue;
+                if (e.alerted || Math.hypot(px - e.x, py - e.y) <= 330.0) {
+                    bossAwake = true;
+                    break;
+                }
+            }
+            int remaining = 0;
+            for (Enemy e : enemies) {
+                if (!e.dead && !e.dying) remaining++;
+            }
+            String currentBoss = level < TYPES.length ? TYPES[level] : "Boss";
+            String bKey = level < KEYS.length ? KEYS[level] : "tiyanak";
+            TextureRegion bossPortrait = enemyAtlas != null ? enemyAtlas.findRegion(bKey + "_walkL") : null;
+            if (bossPortrait == null && enemyAtlas != null) {
+                bossPortrait = enemyAtlas.findRegion(bKey + "_walkR");
+            }
+            infoPanel.update(delta, bossAwake, hw, hh);
+            infoPanel.render(shape, batch, hudFont, smallFont, currentBoss, bossPortrait, playerAtk, playerMatk, remaining);
+        }
 
-        joystick.render(shape);                                              // bottom left
-        buttons.render(shape, batch, attackCooldown > 0f, fireCooldown / FIRE_COOLDOWN); // bottom right
+        if (DungeonBound.getControlSchemePref() == DungeonBound.ControlScheme.TOUCH) {
+            joystick.render(shape);                                              // bottom left
+            buttons.render(shape, batch, attackCooldown > 0f, fireCooldown / FIRE_COOLDOWN); // bottom right
+        }
         playerHud.render(shape, batch, portrait, Math.round(playerHp), playerMaxHp,
             Math.round(playerMp), Math.round(playerMaxMp), story.state.coins,
             story.stats.level, story.stats.xp, story.stats.xpToNext());      // upper left
-        story.renderHud(shape, batch, uiFont);                               // Quest [Q] and Scroll [X] icons, right of the bag
         inventory.render(shape, batch, hw, hh);                              // bag icon below the profile
+        story.renderHud(shape, batch, uiFont);
 
         batch.begin();
         drawOverlays();    // level banner, game over / win screen
@@ -1394,31 +1646,38 @@ public class GameScreen implements Screen {
         batch.setColor(Color.WHITE);                                         // undo the tint scene2d leaves behind
 
         levelUpWindow.render(shape, batch);                                  // LEVEL UP! window, on top of everything
+        cardUnlockModal.render(shape, batch, titleFont, hudFont, hw, hh);    // Creature card unlock visual modal on top
     }
 
-    /** The text that used to fill the upper-left corner. Now it sits at the bottom, level with the joystick. */
-    private void drawInfoPanel() {
-        float jr = joystick.getRadius();
-        float panelW = 340f;
-        float panelH = 108f;
-        float panelX = joystick.getCenterX() + jr + 18f;      // right of the joystick
-        float panelY = joystick.getCenterY() - panelH / 2f;   // same height as the joystick
-        float top = panelY + panelH;
-
-        drawRect(panelX, panelY, panelW, panelH, new Color(12f / 255f, 10f / 255f, 12f / 255f, 200f / 255f));
-
-        hudFont.setColor(new Color(1f, 225f / 255f, 180f / 255f, 1f));
-        hudFont.draw(batch, "MGA NILALANG  •  BOSS " + (level + 1) + " / 4  •  " + TYPES[level], panelX + 12f, top - 10f);
-
-        hudFont.setColor(Color.WHITE);
-        hudFont.draw(batch, "Enemies: " + enemies.size() + "    ATK " + playerAtk + "   MATK " + playerMatk, panelX + 12f, top - 32f);
-
-        hudFont.setColor(new Color(230f / 255f, 205f / 255f, 150f / 255f, 1f));
-        hudFont.draw(batch, "Small creatures roam, and wake when close", panelX + 12f, top - 54f);
-
-        smallFont.setColor(new Color(245f / 255f, 235f / 255f, 215f / 255f, 1f));
-        smallFont.draw(batch, "WASD / Joystick: Move   SPACE: Attack   F: Fireball   E: Door", panelX + 12f, top - 78f);
-        smallFont.draw(batch, "I: Items   Wheel / +/-: Zoom   ESC: Pause", panelX + 12f, top - 94f);
+    /** The tutorial's exit: a swirling portal, drawn with shapes (no sprite needed). It grows while it opens. */
+    private void drawPortal() {
+        float cx = PORTAL_X, cy = worldHeight - PORTAL_Y;
+        float o = portalOpen, t = portalAnim;
+        float rw = 15f * o, rh = 21f * o;
+        shape.setProjectionMatrix(worldCam.combined);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        shape.begin(ShapeRenderer.ShapeType.Filled);
+        for (int i = 4; i >= 1; i--) {                                   // soft glow
+            float g = 1f + i * 0.22f;
+            shape.setColor(0.45f, 0.30f, 1f, 0.10f * o);
+            shape.ellipse(cx - rw * g, cy - rh * g, 2f * rw * g, 2f * rh * g);
+        }
+        shape.setColor(0.35f, 0.55f, 1f, 0.95f * o);                      // rim
+        shape.ellipse(cx - rw, cy - rh, 2f * rw, 2f * rh);
+        shape.setColor(0.08f, 0.03f, 0.22f, 1f * o);                      // dark middle
+        shape.ellipse(cx - rw * 0.8f, cy - rh * 0.8f, 1.6f * rw, 1.6f * rh);
+        for (int i = 0; i < 12; i++) {                                   // spiralling sparks
+            float f = (i / 12f + t * 0.35f) % 1f;
+            float a = t * 2.4f + i * 0.9f;
+            float r = 1f - f;
+            shape.setColor(0.75f, 0.85f, 1f, (0.25f + 0.75f * f) * o);
+            shape.circle(cx + (float) Math.cos(a) * rw * 0.75f * r, cy + (float) Math.sin(a) * rh * 0.75f * r, 1.4f + 1.2f * f);
+        }
+        float pulse = 0.8f + 0.2f * (float) Math.sin(t * 5f);
+        shape.setColor(1f, 1f, 1f, 0.85f * o);                            // bright core
+        shape.ellipse(cx - 3.5f * pulse * o, cy - 5f * pulse * o, 7f * pulse * o, 10f * pulse * o);
+        shape.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     private void drawOverlays() {
@@ -1486,6 +1745,7 @@ public class GameScreen implements Screen {
         doorButton.set(joystick.getCenterX() + joystick.getRadius() + 18f, joystick.getCenterY() + 54f + 10f, 190f, 40f);
         buttons.layout(hw, hh);                                     // bottom right
         playerHud.layout(hw, hh);                                   // upper left
+        infoPanel.layout(hw, hh);                                   // upper right
         levelUpWindow.layout(hw, hh);                               // centre
         inventory.layout(hw, hh, playerHud.getProfileRect());       // icon right below the profile
         story.layout(hw, hh, inventory.getIconRect());              // Quest / Scroll icons sit in the bag's row
@@ -1504,10 +1764,14 @@ public class GameScreen implements Screen {
     public void dispose() {
         if (disposed) return;
         disposed = true;
+        if (levelUpWindow != null) {
+            levelUpWindow.dispose();
+        }
+        cardUnlockModal.dispose();
         batch.dispose();
         shape.dispose();
-        inventory.dispose();
         story.dispose();
+        inventory.dispose();
         buttons.dispose();
         fireballs.dispose();
         uiFont.dispose();

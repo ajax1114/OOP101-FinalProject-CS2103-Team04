@@ -4,11 +4,13 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
 /**
@@ -25,7 +27,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
  * It only shows the choice. GameScreen applies it (see GameScreen.applyLevelUpChoice).
  * It is drawn in the same wood-and-leather style as the inventory (see HudStyle).
  */
-public class LevelUpWindow {
+public class LevelUpWindow implements Disposable {
     public static final int ATK_BONUS = 2;
     public static final int MATK_BONUS = 2;
     public static final int HP_BONUS = 20;
@@ -34,7 +36,7 @@ public class LevelUpWindow {
     public enum Choice { PHYSICAL_ATTACK, MANA_ATTACK, HP }
 
     private static final int CARDS = 3;
-    private static final float INPUT_DELAY = 0.45f; // clicks are ignored this long, so a click meant for the game cannot pick a card
+    private static final float INPUT_DELAY = 0.30f; // clicks are ignored this long, so a click meant for the game cannot pick a card
 
     private static final Color CARD_FILL = new Color(0.25f, 0.16f, 0.12f, 1f);
     private static final Color CARD_HOVER = new Color(0.37f, 0.24f, 0.16f, 1f);
@@ -49,8 +51,10 @@ public class LevelUpWindow {
     private final Color color = new Color();
     private final Rectangle panel = new Rectangle();
     private final Rectangle plate = new Rectangle();
+    private final Rectangle bannerRect = new Rectangle();
     private final Rectangle[] cards = new Rectangle[CARDS];
 
+    private Texture texPortrait;
     private final String[] names = {"Physical Attack", "Mana Attack", "HP"};
     private final String[] notes = {"Sword damage", "Fireball damage", "Max health"};
     private final String[] bonus = new String[CARDS];   // "+2 ATK"
@@ -69,6 +73,18 @@ public class LevelUpWindow {
     public LevelUpWindow(BitmapFont font) {
         this.font = font;
         for (int i = 0; i < CARDS; i++) cards[i] = new Rectangle();
+        if (Gdx.files.internal("ui/story/portraits/norsh.png").exists()) {
+            texPortrait = new Texture(Gdx.files.internal("ui/story/portraits/norsh.png"));
+            texPortrait.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (texPortrait != null) {
+            texPortrait.dispose();
+            texPortrait = null;
+        }
     }
 
     public boolean isOpen() {
@@ -83,6 +99,15 @@ public class LevelUpWindow {
     public void open(int level, int atk, int matk, int maxHp, int moreWaiting) {
         this.level = level;
         this.moreWaiting = moreWaiting;
+        boolean tl = Lang.isTL();
+        names[0] = tl ? "Lakas ng Espada" : "Physical Attack";
+        names[1] = tl ? "Lakas ng Mahika" : "Mana Attack";
+        names[2] = tl ? "Buhay (HP)" : "Health (HP)";
+
+        notes[0] = tl ? "Dagdag damage sa itak" : "Sword damage";
+        notes[1] = tl ? "Dagdag damage sa fireball" : "Fireball damage";
+        notes[2] = tl ? "Pinakamataas na HP" : "Max health";
+
         bonus[0] = "+" + ATK_BONUS + " ATK";
         bonus[1] = "+" + MATK_BONUS + " MATK";
         bonus[2] = "+" + HP_BONUS + " HP";
@@ -108,18 +133,21 @@ public class LevelUpWindow {
         screenW = w;
         screenH = h;
         s = Math.max(1f, h / 540f);
-        float pw = Math.min(w * 0.94f, 640f * s);
-        float ph = Math.min(h * 0.92f, 400f * s);
+        float pw = Math.min(w * 0.94f, 650f * s);
+        float ph = Math.min(h * 0.92f, 430f * s);
         panel.set((w - pw) / 2f, (h - ph) / 2f, pw, ph);
 
-        float pad = 18f * s;
-        float gap = 14f * s;
-        float plateW = Math.min(pw - 2f * pad, 320f * s);
-        float plateH = 58f * s;
-        plate.set(panel.x + (pw - plateW) / 2f, panel.y + ph - plateH - 14f * s, plateW, plateH);
+        float pad = 16f * s;
+        float gap = 12f * s;
+        float plateW = Math.min(pw - 2f * pad, 300f * s);
+        float plateH = 46f * s;
+        plate.set(panel.x + (pw - plateW) / 2f, panel.y + ph - plateH - 12f * s, plateW, plateH);
 
-        float cardTop = plate.y - 46f * s;                 // room for the sub-title under the plate
-        float cardBottom = panel.y + pad + 24f * s;        // room for the hint line at the bottom
+        float bannerH = 34f * s;
+        bannerRect.set(panel.x + pad, plate.y - bannerH - 8f * s, pw - 2f * pad, bannerH);
+
+        float cardTop = bannerRect.y - 10f * s;
+        float cardBottom = panel.y + pad + 24f * s;
         float cardW = (pw - 2f * pad - (CARDS - 1) * gap) / CARDS;
         for (int i = 0; i < CARDS; i++) {
             cards[i].set(panel.x + pad + i * (cardW + gap), cardBottom, cardW, cardTop - cardBottom);
@@ -184,7 +212,7 @@ public class LevelUpWindow {
 
     private void drawShapes(ShapeRenderer shape) {
         float fade = Math.min(1f, time / 0.18f);
-        shape.setColor(0f, 0f, 0f, 0.62f * fade);                      // dim the game
+        shape.setColor(0f, 0f, 0f, 0.65f * fade);                      // dim the game
         shape.rect(0f, 0f, screenW, screenH);
 
         Rectangle p = panel;
@@ -193,6 +221,10 @@ public class LevelUpWindow {
         shape.rect(p.x + 8f * s, p.y + 8f * s, p.width - 16f * s, p.height - 16f * s);
 
         HudStyle.box(shape, plate.x, plate.y, plate.width, plate.height, 3f * s, HudStyle.GOLD, HudStyle.PANEL_MID);
+
+        // Guide / dialogue banner background
+        HudStyle.box(shape, bannerRect.x, bannerRect.y, bannerRect.width, bannerRect.height, 2f * s,
+            HudStyle.GOLD, HudStyle.PANEL_DARK);
 
         for (int i = 0; i < CARDS; i++) {
             Rectangle c = cards[i];
@@ -265,14 +297,26 @@ public class LevelUpWindow {
         color.set(HudStyle.GOLD).lerp(Color.WHITE, 0.30f * pulse);
         float tx = plate.x + plate.width / 2f;
         float ty = plate.y + plate.height / 2f;
-        HudStyle.setPx(font, 36f * s);
+        HudStyle.setPx(font, 30f * s);
         HudStyle.drawCentered(batch, font, "LEVEL UP!", tx + 2f * s, ty - 2f * s, Color.BLACK);
         HudStyle.drawCentered(batch, font, "LEVEL UP!", tx, ty, color);
 
-        String sub = "You reached Level " + level + "  -  choose a stat to upgrade";
-        if (moreWaiting > 0) sub = "Level " + level + "  -  " + moreWaiting + " more level-up" + (moreWaiting > 1 ? "s" : "") + " waiting";
-        HudStyle.drawFitted(batch, font, sub, panel.x + panel.width / 2f, plate.y - 22f * s, 15f * s,
-            panel.width - 40f * s, HudStyle.CREAM);
+        boolean tl = Lang.isTL();
+        // Dialogue coach line from Norsh
+        float bx = bannerRect.x + 8f * s;
+        float by = bannerRect.y + (bannerRect.height - 24f * s) / 2f;
+        if (texPortrait != null) {
+            batch.draw(texPortrait, bx, by, 24f * s, 24f * s);
+            bx += 32f * s;
+        }
+        String coachMsg = tl 
+            ? "Norsh: Magaling! Pumili ng isa sa 3 opsyon para mas lumakas ka!"
+            : "Norsh: Great job! Choose 1 of 3 options to become stronger!";
+        if (moreWaiting > 0) {
+            coachMsg += tl ? " (+" + moreWaiting + " pa)" : " (+" + moreWaiting + " more)";
+        }
+        HudStyle.drawFitted(batch, font, coachMsg, bx + (bannerRect.width - (bx - bannerRect.x)) / 2f,
+            bannerRect.y + bannerRect.height / 2f, 13f * s, bannerRect.width - (bx - bannerRect.x) - 12f * s, HudStyle.CREAM);
 
         for (int i = 0; i < CARDS; i++) {
             Rectangle c = cards[i];
@@ -281,13 +325,16 @@ public class LevelUpWindow {
 
             HudStyle.drawFitted(batch, font, String.valueOf(i + 1), c.x + 8f * s + 12f * s,
                 c.y + c.height - 8f * s - 12f * s, 14f * s, 20f * s, HudStyle.GOLD);
-            HudStyle.drawFitted(batch, font, names[i], cx, c.y + c.height * 0.43f, 17f * s, maxW, HudStyle.CREAM);
-            HudStyle.drawFitted(batch, font, bonus[i], cx, c.y + c.height * 0.31f, 26f * s, maxW, HudStyle.GOLD);
+            HudStyle.drawFitted(batch, font, names[i], cx, c.y + c.height * 0.43f, 16f * s, maxW, HudStyle.CREAM);
+            HudStyle.drawFitted(batch, font, bonus[i], cx, c.y + c.height * 0.31f, 24f * s, maxW, HudStyle.GOLD);
             HudStyle.drawFitted(batch, font, notes[i], cx, c.y + c.height * 0.20f, 12f * s, maxW, NOTE);
-            HudStyle.drawFitted(batch, font, change[i], cx, c.y + c.height * 0.10f, 15f * s, maxW, GAIN);
+            HudStyle.drawFitted(batch, font, change[i], cx, c.y + c.height * 0.10f, 14f * s, maxW, GAIN);
         }
 
-        HudStyle.drawFitted(batch, font, "Click a card  or press  1  /  2  /  3   (LEFT / RIGHT + ENTER also works)",
-            panel.x + panel.width / 2f, panel.y + 24f * s, 12f * s, panel.width - 30f * s, NOTE);
+        String hint = tl 
+            ? "Pumili ng card o pindutin ang 1 / 2 / 3  (ENTER para kumpirmahin)"
+            : "Click a card or press 1 / 2 / 3  (ENTER to confirm)";
+        HudStyle.drawFitted(batch, font, hint,
+            panel.x + panel.width / 2f, panel.y + 18f * s, 12f * s, panel.width - 30f * s, NOTE);
     }
 }

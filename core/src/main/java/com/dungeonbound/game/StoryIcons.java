@@ -96,10 +96,6 @@ public class StoryIcons implements Disposable {
             batch.draw(texScroll, p.x + (p.width - sw) / 2f, p.y + (p.height - sh) / 2f, sw, sh);
             chip(batch, font, "X", p);
         }
-        // level + xp, right of the icons
-        HudStyle.setPx(font, 13f * s);
-        HudStyle.drawLeft(batch, font, "LV " + stats.level + "   XP " + stats.xp + "/" + stats.xpToNext(),
-            shopRect.x + shopRect.width + 10f * s, shopRect.y + shopRect.height / 2f, HudStyle.CREAM);
         batch.end();
     }
 
