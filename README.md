@@ -43,6 +43,26 @@ Each creature has its own walk, attack, and death animations, plus an alert warn
 **📖 Game Wiki (Bestiary)**
 Defeating a creature unlocks its card in the Bestiary so you can read its lore and stats.
 
+| Card | Creature |
+|---|---|
+| 001 | Tiyanak |
+| 002 | Berberoka |
+| 003 | Balbal |
+| 004 | Amalanhig |
+| 006 | Aswang |
+| 007 | Manananggal |
+| 008 | Kapre |
+| 009 | Tikbalang |
+
+> Card **005** is reserved for a future entry. The numbers are printed on the card art, so the Bestiary follows the printed order.
+
+**🖼️ Bestiary Atlas**
+The editable art lives in `wiki-src/`. Rebuild the packed `assets/wiki/wiki.atlas` and `wiki*.png` pages with:
+
+```bash
+python tools/pack_wiki_atlas.py
+```
+
 ---
 
 ## How the Game Flows

@@ -1,196 +1,188 @@
-
 wiki.png
 size: 2048, 2048
 format: RGBA8888
 filter: Linear, Linear
 repeat: none
+anim_amalanhig
+  rotate: false
+  xy: 1768, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+anim_amalanhig
+  rotate: false
+  xy: 1768, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 1
+anim_amalanhig
+  rotate: false
+  xy: 1768, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 2
+anim_amalanhig
+  rotate: false
+  xy: 1768, 1018
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_amalanhig
+  rotate: false
+  xy: 1768, 760
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+anim_amalanhig
+  rotate: false
+  xy: 1768, 502
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_amalanhig
+  rotate: false
+  xy: 1192, 304
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_amalanhig
+  rotate: false
+  xy: 1450, 304
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_amalanhig
+  rotate: false
+  xy: 0, 289
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
 anim_aswang
   rotate: false
-  xy: 2, 260
+  xy: 258, 289
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 0
 anim_aswang
   rotate: false
-  xy: 1748, 1782
+  xy: 596, 289
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 1
 anim_aswang
   rotate: false
-  xy: 2, 2
+  xy: 854, 289
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 2
 anim_aswang
   rotate: false
-  xy: 260, 260
+  xy: 1768, 244
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 3
 anim_aswang
   rotate: false
-  xy: 1748, 1524
+  xy: 1192, 46
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 4
 anim_aswang
   rotate: false
-  xy: 260, 2
+  xy: 1450, 46
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 5
 anim_aswang
   rotate: false
-  xy: 1748, 1266
+  xy: 0, 31
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 6
 anim_aswang
   rotate: false
-  xy: 1676, 1008
+  xy: 258, 31
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 7
 anim_aswang
   rotate: false
-  xy: 1676, 750
+  xy: 596, 31
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 8
-anim_kapre
+anim_balbal
   rotate: false
-  xy: 1676, 492
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 0
-anim_kapre
-  rotate: false
-  xy: 518, 260
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 1
-anim_kapre
-  rotate: false
-  xy: 518, 2
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 2
-anim_kapre
-  rotate: false
-  xy: 776, 294
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 3
-anim_kapre
-  rotate: false
-  xy: 776, 36
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 4
-anim_kapre
-  rotate: false
-  xy: 1034, 294
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 5
-anim_kapre
-  rotate: false
-  xy: 1034, 36
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 6
-anim_kapre
-  rotate: false
-  xy: 1292, 372
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 7
-anim_kapre
-  rotate: false
-  xy: 1292, 114
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 8
-anim_manananggal
-  rotate: false
-  xy: 1550, 234
+  xy: 854, 31
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 0
 arrow_left
   rotate: false
-  xy: 1808, 290
+  xy: 1768, 42
   size: 172, 200
   orig: 172, 200
   offset: 0, 0
   index: -1
-arrow_right
+blur_amalanhig
   rotate: false
-  xy: 1808, 88
-  size: 172, 200
-  orig: 172, 200
+  xy: 0, 547
+  size: 572, 740
+  orig: 572, 740
   offset: 0, 0
   index: -1
 blur_aswang
   rotate: false
-  xy: 1174, 1298
+  xy: 596, 547
   size: 572, 740
   orig: 572, 740
   offset: 0, 0
   index: -1
 blur_kapre
   rotate: false
-  xy: 2, 1279
+  xy: 0, 1289
   size: 594, 759
   orig: 594, 759
   offset: 0, 0
   index: -1
 blur_manananggal
   rotate: false
-  xy: 598, 1296
+  xy: 1192, 1306
   size: 574, 742
   orig: 574, 742
   offset: 0, 0
   index: -1
 blur_tikbalang
   rotate: false
-  xy: 598, 552
+  xy: 1192, 562
   size: 574, 742
   orig: 574, 742
   offset: 0, 0
   index: -1
 blur_tiyanak
   rotate: false
-  xy: 2, 518
+  xy: 596, 1289
   size: 594, 759
   orig: 594, 759
-  offset: 0, 0
-  index: -1
-card_kapre
-  rotate: false
-  xy: 1174, 630
-  size: 500, 666
-  orig: 500, 666
   offset: 0, 0
   index: -1
 
@@ -199,220 +191,470 @@ size: 2048, 2048
 format: RGBA8888
 filter: Linear, Linear
 repeat: none
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1484, 1738
+  xy: 1650, 1792
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 1
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1484, 1480
+  xy: 1650, 1534
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 2
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1742, 1738
+  xy: 1650, 1276
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 3
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1742, 1480
+  xy: 1650, 1018
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 4
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1484, 1222
+  xy: 1650, 760
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 5
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 1742, 1222
+  xy: 1650, 502
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 6
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 492, 1070
+  xy: 574, 392
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 7
-anim_manananggal
+anim_balbal
   rotate: false
-  xy: 492, 812
+  xy: 0, 382
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 8
-anim_tikbalang
+anim_berberoka
   rotate: false
-  xy: 492, 554
+  xy: 1650, 244
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 0
-anim_tikbalang
+anim_berberoka
   rotate: false
-  xy: 492, 296
+  xy: 574, 134
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 1
-anim_tikbalang
+anim_berberoka
   rotate: false
-  xy: 492, 38
+  xy: 0, 124
   size: 256, 256
   orig: 256, 256
   offset: 0, 0
   index: 2
-anim_tikbalang
+arrow_right
   rotate: false
-  xy: 750, 1080
-  size: 256, 256
-  orig: 256, 256
+  xy: 832, 448
+  size: 172, 200
+  orig: 172, 200
   offset: 0, 0
-  index: 3
-anim_tikbalang
+  index: -1
+blur_balbal
   rotate: false
-  xy: 750, 822
-  size: 256, 256
-  orig: 256, 256
+  xy: 0, 1308
+  size: 572, 740
+  orig: 572, 740
   offset: 0, 0
-  index: 4
-anim_tikbalang
+  index: -1
+blur_berberoka
   rotate: false
-  xy: 1008, 1080
-  size: 256, 256
-  orig: 256, 256
+  xy: 574, 1308
+  size: 572, 740
+  orig: 572, 740
   offset: 0, 0
-  index: 5
-anim_tikbalang
+  index: -1
+card_amalanhig
   rotate: false
-  xy: 750, 564
-  size: 256, 256
-  orig: 256, 256
+  xy: 574, 650
+  size: 488, 656
+  orig: 488, 656
   offset: 0, 0
-  index: 6
-anim_tikbalang
-  rotate: false
-  xy: 1008, 822
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 7
-anim_tikbalang
-  rotate: false
-  xy: 750, 306
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 8
-anim_tiyanak
-  rotate: false
-  xy: 1008, 564
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 0
-anim_tiyanak
-  rotate: false
-  xy: 750, 48
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 1
-anim_tiyanak
-  rotate: false
-  xy: 1008, 306
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 2
-anim_tiyanak
-  rotate: false
-  xy: 1008, 48
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 3
-anim_tiyanak
-  rotate: false
-  xy: 1266, 964
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 4
-anim_tiyanak
-  rotate: false
-  xy: 1524, 964
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 5
-anim_tiyanak
-  rotate: false
-  xy: 1782, 964
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 6
-anim_tiyanak
-  rotate: false
-  xy: 1524, 706
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 7
-anim_tiyanak
-  rotate: false
-  xy: 1782, 706
-  size: 256, 256
-  orig: 256, 256
-  offset: 0, 0
-  index: 8
+  index: -1
 card_aswang
   rotate: false
-  xy: 504, 1338
+  xy: 1148, 56
   size: 488, 656
   orig: 488, 656
   offset: 0, 0
   index: -1
-card_locked
+card_kapre
   rotate: false
-  xy: 2, 2
-  size: 488, 656
-  orig: 488, 656
-  offset: 0, 0
-  index: -1
-card_manananggal
-  rotate: false
-  xy: 994, 1338
-  size: 488, 656
-  orig: 488, 656
+  xy: 1148, 1382
+  size: 500, 666
+  orig: 500, 666
   offset: 0, 0
   index: -1
 card_tikbalang
   rotate: false
-  xy: 2, 660
+  xy: 0, 640
   size: 488, 666
   orig: 488, 666
   offset: 0, 0
   index: -1
 card_tiyanak
   rotate: false
-  xy: 2, 1328
+  xy: 1148, 714
   size: 500, 666
   orig: 500, 666
   offset: 0, 0
   index: -1
+
+wiki3.png
+size: 2048, 2048
+format: RGBA8888
+filter: Linear, Linear
+repeat: none
+anim_berberoka
+  rotate: false
+  xy: 0, 1134
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_berberoka
+  rotate: false
+  xy: 490, 1134
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+anim_berberoka
+  rotate: false
+  xy: 980, 1134
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_berberoka
+  rotate: false
+  xy: 1470, 1134
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_berberoka
+  rotate: false
+  xy: 0, 876
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_berberoka
+  rotate: false
+  xy: 490, 876
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
+anim_kapre
+  rotate: false
+  xy: 980, 876
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+anim_kapre
+  rotate: false
+  xy: 1470, 876
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 1
+anim_kapre
+  rotate: false
+  xy: 0, 618
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 2
+anim_kapre
+  rotate: false
+  xy: 490, 618
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_kapre
+  rotate: false
+  xy: 980, 618
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+anim_kapre
+  rotate: false
+  xy: 1470, 618
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_kapre
+  rotate: false
+  xy: 0, 360
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_kapre
+  rotate: false
+  xy: 490, 360
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_kapre
+  rotate: false
+  xy: 980, 360
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
+anim_manananggal
+  rotate: false
+  xy: 1470, 360
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+anim_manananggal
+  rotate: false
+  xy: 0, 102
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 1
+anim_manananggal
+  rotate: false
+  xy: 490, 102
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 2
+anim_manananggal
+  rotate: false
+  xy: 980, 102
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_manananggal
+  rotate: false
+  xy: 1470, 102
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+card_balbal
+  rotate: false
+  xy: 0, 1392
+  size: 488, 656
+  orig: 488, 656
+  offset: 0, 0
+  index: -1
+card_berberoka
+  rotate: false
+  xy: 490, 1392
+  size: 488, 656
+  orig: 488, 656
+  offset: 0, 0
+  index: -1
+card_locked
+  rotate: false
+  xy: 980, 1392
+  size: 488, 656
+  orig: 488, 656
+  offset: 0, 0
+  index: -1
+card_manananggal
+  rotate: false
+  xy: 1470, 1392
+  size: 488, 656
+  orig: 488, 656
+  offset: 0, 0
+  index: -1
+
+wiki4.png
+size: 2048, 2048
+format: RGBA8888
+filter: Linear, Linear
+repeat: none
+anim_manananggal
+  rotate: false
+  xy: 0, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_manananggal
+  rotate: false
+  xy: 258, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_manananggal
+  rotate: false
+  xy: 516, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_manananggal
+  rotate: false
+  xy: 774, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
+anim_tikbalang
+  rotate: false
+  xy: 1032, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+anim_tikbalang
+  rotate: false
+  xy: 1290, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 1
+anim_tikbalang
+  rotate: false
+  xy: 1548, 1792
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 2
+anim_tikbalang
+  rotate: false
+  xy: 0, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_tikbalang
+  rotate: false
+  xy: 258, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+anim_tikbalang
+  rotate: false
+  xy: 516, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_tikbalang
+  rotate: false
+  xy: 774, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_tikbalang
+  rotate: false
+  xy: 1032, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_tikbalang
+  rotate: false
+  xy: 1290, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
+anim_tiyanak
+  rotate: false
+  xy: 1548, 1534
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+anim_tiyanak
+  rotate: false
+  xy: 0, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 1
+anim_tiyanak
+  rotate: false
+  xy: 258, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 2
+anim_tiyanak
+  rotate: false
+  xy: 516, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 3
+anim_tiyanak
+  rotate: false
+  xy: 774, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 4
+anim_tiyanak
+  rotate: false
+  xy: 1032, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 5
+anim_tiyanak
+  rotate: false
+  xy: 1290, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 6
+anim_tiyanak
+  rotate: false
+  xy: 1548, 1276
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 7
+anim_tiyanak
+  rotate: false
+  xy: 0, 1018
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 8
