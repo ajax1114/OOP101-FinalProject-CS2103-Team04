@@ -57,6 +57,9 @@ def collect_regions(src_dir: str) -> list[Region]:
             frame_w = image.width // ANIM_FRAMES
             for i in range(ANIM_FRAMES):
                 frame = image.crop((i * frame_w, 0, (i + 1) * frame_w, image.height))
+                # An empty frame makes the creature blink in and out of the lore screen.
+                if frame.getchannel("A").getextrema()[1] <= 10:
+                    raise ValueError(f"{filename}: frame {i} is empty")
                 regions.append(Region(name, i, frame))
         else:
             regions.append(Region(name, -1, image))
@@ -136,6 +139,7 @@ def write_atlas(pages: list[list[Region]], out_dir: str, page_size: int) -> None
         page_files.append(page_name)
 
     lines = []
+    last_anim_index: dict[str, int] = {}
     for page_index, page in enumerate(pages):
         lines.append(page_files[page_index])
         lines.append(f"size: {page_size}, {page_size}")
@@ -143,6 +147,14 @@ def write_atlas(pages: list[list[Region]], out_dir: str, page_size: int) -> None
         lines.append("filter: Linear, Linear")
         lines.append("repeat: none")
         for region in sorted(page, key=lambda r: (r.name, r.index)):
+            # TextureAtlas.findRegions() hands the frames over in load order, so a
+            # sheet split over two pages still has to be written in index order.
+            if region.name.startswith("anim_"):
+                if region.index <= last_anim_index.get(region.name, -1):
+                    raise RuntimeError(
+                        f"{region.name}[{region.index}] would be written out of order"
+                    )
+                last_anim_index[region.name] = region.index
             # libGDX atlas xy is a TOP-LEFT pixel position in the page image
             # (TextureAtlas reads it straight into TextureRegion(x, y, w, h),
             # which is measured from the top-left of the texture).
