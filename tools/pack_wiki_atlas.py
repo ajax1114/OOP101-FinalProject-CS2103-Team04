@@ -143,11 +143,12 @@ def write_atlas(pages: list[list[Region]], out_dir: str, page_size: int) -> None
         lines.append("filter: Linear, Linear")
         lines.append("repeat: none")
         for region in sorted(page, key=lambda r: (r.name, r.index)):
-            # libGDX atlases use bottom-left origin coordinates.
-            atlas_y = page_size - region.y - region.h
+            # libGDX atlas xy is a TOP-LEFT pixel position in the page image
+            # (TextureAtlas reads it straight into TextureRegion(x, y, w, h),
+            # which is measured from the top-left of the texture).
             lines.append(region.name)
             lines.append("  rotate: false")
-            lines.append(f"  xy: {region.x}, {atlas_y}")
+            lines.append(f"  xy: {region.x}, {region.y}")
             lines.append(f"  size: {region.w}, {region.h}")
             lines.append(f"  orig: {region.w}, {region.h}")
             lines.append("  offset: 0, 0")
@@ -156,6 +157,41 @@ def write_atlas(pages: list[list[Region]], out_dir: str, page_size: int) -> None
 
     with open(os.path.join(out_dir, "wiki.atlas"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
+
+    verify_pages(pages, out_dir, page_size)
+
+
+def verify_pages(pages: list[list[Region]], out_dir: str, page_size: int) -> None:
+    """Read the pages back and make sure every region lands where the atlas says.
+
+    Guards against the two ways this can silently break the game: wrong xy
+    origin (a card showing another texture) and overlapping regions (a card
+    with a strip of its neighbour baked in).
+    """
+    import numpy as np
+
+    for page_index, page in enumerate(pages):
+        page_name = "wiki.png" if page_index == 0 else f"wiki{page_index + 1}.png"
+        canvas = np.asarray(Image.open(os.path.join(out_dir, page_name)).convert("RGBA"))
+        if canvas.shape[1] != page_size or canvas.shape[0] != page_size:
+            raise RuntimeError(f"{page_name}: unexpected size {canvas.shape[1]}x{canvas.shape[0]}")
+        for region in page:
+            y0, x0 = region.y, region.x
+            crop = canvas[y0:y0 + region.h, x0:x0 + region.w]
+            src = np.asarray(region.image)
+            if crop.shape != src.shape:
+                raise RuntimeError(f"{page_name}: region {region.name} outside the page")
+            if not np.array_equal(crop[:, :, 3], src[:, :, 3]):
+                raise RuntimeError(
+                    f"{page_name}: region {region.name}[{region.index}] alpha differs at "
+                    f"({region.x}, {region.y}) - overlap or wrong coordinates"
+                )
+            visible = src[:, :, 3] > 0
+            if not np.array_equal(crop[visible], src[visible]):
+                raise RuntimeError(
+                    f"{page_name}: region {region.name}[{region.index}] pixels differ at "
+                    f"({region.x}, {region.y}) - overlap or wrong coordinates"
+                )
 
 
 def main() -> int:
