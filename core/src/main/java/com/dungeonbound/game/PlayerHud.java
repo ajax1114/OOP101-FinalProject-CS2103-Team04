@@ -69,6 +69,13 @@ public class PlayerHud {
     public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
                        int hp, int maxHp, int mp, int maxMp, int pesos,
                        int level, int xp, int xpToNext) {
+        render(shape, batch, portrait, hp, maxHp, mp, maxMp, pesos, level, xp, xpToNext, null);
+    }
+
+    /** Draws the profile picture, the HP / MP / XP bars, level, money, and difficulty badge. */
+    public void render(ShapeRenderer shape, SpriteBatch batch, TextureRegion portrait,
+                       int hp, int maxHp, int mp, int maxMp, int pesos,
+                       int level, int xp, int xpToNext, String difficulty) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shape.begin(ShapeRenderer.ShapeType.Filled);
         HudStyle.box(shape, profileRect.x, profileRect.y, profileRect.width, profileRect.height,
@@ -97,6 +104,16 @@ public class PlayerHud {
         HudStyle.setPx(font, 14f * s);
         HudStyle.drawLeft(batch, font, "\u20B1 " + pesos,
             moneyRect.x + 2f * s, moneyRect.y + moneyRect.height / 2f, HudStyle.GOLD);
+
+        if (difficulty != null && !difficulty.isEmpty()) {
+            String label = "Beginner".equalsIgnoreCase(difficulty) ? "EASY"
+                : ("Hardcore".equalsIgnoreCase(difficulty) ? "HARD" : "NORMAL");
+            Color diffColor = "Beginner".equalsIgnoreCase(difficulty) ? new Color(0.35f, 0.95f, 0.35f, 1f)
+                : ("Hardcore".equalsIgnoreCase(difficulty) ? new Color(1f, 0.35f, 0.35f, 1f)
+                : new Color(1f, 0.85f, 0.35f, 1f));
+            HudStyle.setPx(font, 10f * s);
+            HudStyle.drawRight(batch, font, "[" + label + "]", moneyRect.x + moneyRect.width, moneyRect.y + moneyRect.height / 2f, diffColor);
+        }
         batch.end();
     }
 

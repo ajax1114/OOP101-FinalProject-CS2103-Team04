@@ -70,6 +70,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     private boolean bestiaryOpenedOnce;
     private Runnable onCardUnlockRequest;
     private java.util.function.BooleanSupplier cardUnlockModalClosed;
+    private java.util.function.Consumer<String> onDifficultySelected;
     private float guideX = -1f, guideY = -1f;    // top-down map coordinates, like px / py in GameScreen
 
     // Norsh's goodbye (after the first kill): he walks up to the player, glows, then fades out and the Quest System takes over
@@ -154,12 +155,23 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
          .line(N, tl("Sige! Player_Name ang itatawag ko sa iyo.",
                       "Got it! I'll call you Player_Name from now on."))
          // ---- Scene 2: difficulty ----
-         .line(N, tl("Ngayon, sabihin mo sa akin, Player_Name: gaano ka na kahasa sa paglalaro?",
-                      "So, Player_Name — how experienced are you as a player?"))
+         .line(N, tl("Ngayon, Player_Name: gaano ka na kahasa sa paglalaro?",
+                      "Now, Player_Name: how experienced are you as a player?"))
+         .line(N, tl("{r}BABALA:{/} Piliing mabuti! Ito ang magiging {y}Difficulty Mode{/} (Easy, Normal, Hard). Maaapektuhan nito ang HP at Attack sa laban!",
+                      "{r}WARNING:{/} Choose carefully! This sets your {y}Difficulty Mode{/} (Easy, Normal, Hard). It directly affects HP and Attack in combat!"))
          .options(
-             optRunReply(tl("Baguhan lang ako",        "I'm a beginner"),      () -> state.difficulty = "Beginner",     N, tl("Walang problema! Dahan-dahan lang tayo.",              "No worries! We'll take it slow.")),
-             optRunReply(tl("Sakto lang ang galing ko","Average skill"),        () -> state.difficulty = "Intermediate", N, tl("Sakto! Madali mong mauunawaan ito.",                  "Fair enough! This should click for you fast.")),
-             optRunReply(tl("Sanay na sanay na ako!",  "I'm a pro!"),           () -> state.difficulty = "Hardcore",     N, tl("Ooh, ang yabang! Tingnan natin 'yan, hehe.",          "Ooh, confident! Let's see about that, hehe.")))
+             optRunReply(tl("Baguhan lang (Easy: +HP at +ATK mo)", "Beginner (Easy: Bonus HP & ATK)"),
+                 () -> chooseDifficulty("Beginner"),
+                 N, tl("{g}[EASY MODE]{/} Walang problema! Pinalakas ko ang iyong HP at Attack para makapag-ensayo ka nang ligtas.",
+                       "{g}[EASY MODE]{/} No worries! I boosted your HP and Attack so you can adventure safely.")),
+             optRunReply(tl("Sakto lang (Normal: Balanseng hamon)", "Average (Normal: Balanced stats)"),
+                 () -> chooseDifficulty("Intermediate"),
+                 N, tl("{y}[NORMAL MODE]{/} Sakto! Karaniwang HP at Attack—tamang-tama at balanseng hamon ang mararanasan mo.",
+                       "{y}[NORMAL MODE]{/} Fair enough! Standard HP and Attack—a balanced challenge.")),
+             optRunReply(tl("Sanay na ako (Hard: Mas malakas ang kalaban!)", "Pro (Hard: Stronger enemies!)"),
+                 () -> chooseDifficulty("Hardcore"),
+                 N, tl("{r}[HARD MODE]{/} Matapang! Mas makukunat at mas mataas ang HP at Attack ng mga halimaw para sa 'yo, hehe.",
+                       "{r}[HARD MODE]{/} Confident! Monsters will have higher HP and hit much harder, hehe.")))
          .line(N, tl("Tutulungan kitang masanay sa mundong ito.",
                       "I'll help you get used to this world."))
          .line(P, tl("(Alahh, natrap ba ako sa laro? Paano na ako makakauwi >o<)",
@@ -456,6 +468,20 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     public void setCardUnlockHandler(Runnable onRequest, java.util.function.BooleanSupplier isClosed) {
         this.onCardUnlockRequest = onRequest;
         this.cardUnlockModalClosed = isClosed;
+    }
+
+    public void setDifficultyHandler(java.util.function.Consumer<String> handler) {
+        this.onDifficultySelected = handler;
+        if (handler != null && state != null && state.difficulty != null) {
+            handler.accept(state.difficulty);
+        }
+    }
+
+    private void chooseDifficulty(String diff) {
+        state.difficulty = diff;
+        if (onDifficultySelected != null) {
+            onDifficultySelected.accept(diff);
+        }
     }
     public void notifyBestiaryOpened() { bestiaryOpenedOnce = true; }
 
