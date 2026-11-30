@@ -179,8 +179,8 @@ public class GameScreen implements Screen {
     private int mapWidth, mapHeight;
     private float worldHeight;
     private final List<Tile> drawTiles = new ArrayList<>();
-    private boolean[][] wall;
-    private boolean[][] floor;
+    /** One flag per map pixel. True where the feet may stand: floor, minus the opaque pixels of wall tiles. */
+    private boolean[] walkMask;
     private final Set<Long> trapTiles = new HashSet<>();
     private float trapDamageCooldown = 0f;
 
@@ -417,15 +417,15 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         mapWidth = root.getInt("mapWidth");
         mapHeight = root.getInt("mapHeight");
         worldHeight = mapHeight * TILE;
-        wall = new boolean[mapWidth][mapHeight];
-        floor = new boolean[mapWidth][mapHeight];
+        List<Tile> floorTiles = new ArrayList<>();
+        List<Tile> blockingTiles = new ArrayList<>();
 
         List<List<Tile>> parsedLayers = new ArrayList<>();
         JsonValue layers = root.get("layers");
         for (JsonValue layer = layers.child; layer != null; layer = layer.next) {
             String name = layer.getString("name");
             List<Tile> layerTiles = new ArrayList<>();
-            boolean solid = isSolidLayer(name);
+            boolean blocking = isBlockingLayer(name);
             boolean isTraps = name.trim().equalsIgnoreCase("traps");
             boolean isBaseFloor = inTutorialMap ? name.equalsIgnoreCase("floor") : name.equalsIgnoreCase("New layer");
             boolean isDoorLayer = name.equalsIgnoreCase("door wall open");
@@ -436,7 +436,7 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
                 int id = tile.getInt("id");
                 int x = tile.getInt("x");
                 int y = tile.getInt("y");
-                boolean isTutorialDoorWall = inTutorialMap && (x == 12 || x == 13) && (y == 21 || y == 22) && solid;
+                boolean isTutorialDoorWall = inTutorialMap && (x == 12 || x == 13) && (y == 21 || y == 22) && blocking;
                 boolean skipStaticDoorFrame = (!inTutorialMap && (isDoorLayer || isDoorDetailsLayer) && isStaticDoorFrameTile(id))
                     || isTutorialDoorWall;
                 if (!skipStaticDoorFrame) {
@@ -444,9 +444,13 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
                 }
 
                 if (x >= 0 && y >= 0 && x < mapWidth && y < mapHeight) {
-                    if (solid && !isTutorialDoorWall) wall[x][y] = true;
+                    if (blocking && !isTutorialDoorWall && !isEdgeTrim(id) && !skipStaticDoorFrame) {
+                        blockingTiles.add(new Tile(id, x, y));
+                    }
                     if (isTraps) trapTiles.add((((long) y) << 32) | (x & 0xffffffffL));
-                    if (isBaseFloor && (inTutorialMap ? id == 63 : (id == 0 || id == 1))) floor[x][y] = true;
+                    if (isBaseFloor && (inTutorialMap ? id == 63 : (id == 0 || id == 1))) {
+                        floorTiles.add(new Tile(id, x, y));
+                    }
                     if (isDoorLayer && id == 78) {
                         doors.add(new Door(x * TILE, y * TILE, 2 * TILE, 2 * TILE));
                     }
@@ -461,19 +465,13 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         }
 
         if (inTutorialMap) {
-            // Block the molten lava troughs along the top wall of both rooms
-            for (int lx : new int[]{7, 8, 9, 17, 18, 19}) {
-                if (lx < mapWidth && 4 < mapHeight) wall[lx][4] = true;
-                if (lx < mapWidth && 4 + TUTORIAL_ROOM_SHIFT < mapHeight) wall[lx][4 + TUTORIAL_ROOM_SHIFT] = true;
-            }
             // Door between the starting room and the Tiyanak room (top-center of the starting room)
             int connectY = 2 + TUTORIAL_ROOM_SHIFT;
             tutorialConnectDoor = new Door(12 * TILE, connectY * TILE, 2 * TILE, 2 * TILE);
             doors.add(tutorialConnectDoor);
             for (int dx = 12; dx <= 13; dx++) {
                 for (int dy = connectY; dy <= connectY + 1; dy++) {
-                    floor[dx][dy] = true;
-                    wall[dx][dy] = false;
+                    floorTiles.add(new Tile(63, dx, dy));
                     final int fdx = dx, fdy = dy;
                     boolean hasFloor = false;
                     for (Tile t : drawTiles) {
@@ -487,64 +485,83 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
                     }
                 }
             }
-        } else {
-            // ---- Level 3 corridor runtime collision patch ----
-            // Connect Level 3's exit above door (28,19) both LEFT (x=20..27 -> Level 1)
-            // and RIGHT (x=30..39 -> Level 4 Manananggal chamber) along a 2-tile corridor (y=18..19).
-            // Keeping y=17 and y=20 blocked prevents walking into the black void above/below.
-            for (int bx = 20; bx <= 39; bx++) {
-                for (int by = 18; by <= 19; by++) {
-                    if (bx >= 0 && by >= 0 && bx < mapWidth && by < mapHeight) {
-                        floor[bx][by] = true;
-                        wall[bx][by] = false;
-                    }
-                }
-            }
-
-        // ---- Manananggal -> Tikbalang hallway runtime collision patch ----
-        // The hallway leaving the Manananggal chamber to the east (x=53..57) is drawn 2 tiles tall (floor on
-        // y=22 AND y=23), but y=23 was also marked as wall, so only a 1-tile slot was walkable. The player's
-        // feet box leaves just ~7px of room in a 1-tile slot, which made the way to the Tikbalang chamber
-        // (the corridor at x=58..60) almost impossible to enter.
-        for (int bx = 53; bx <= 57; bx++) {
-            if (bx < mapWidth && 23 < mapHeight) {
-                floor[bx][23] = true;
-                wall[bx][23] = false;
-            }
         }
 
-        // ---- Level 5 bridge runtime collision patch ----
-        // Tiles (43,37) and (47,37) have decorative 'walls details' (id 61) over walkable floor,
-        // which blocked the 1-tile bridge connecting the west and east chambers of Level 5.
-        for (int bx = 43; bx <= 47; bx++) {
-            if (bx < mapWidth && 37 < mapHeight) {
-                floor[bx][37] = true;
-                wall[bx][37] = false;
-            }
-        }
-        }
+        buildWalkMask(floorTiles, blockingTiles);
 
-        // Clear static wall collision on door cells; the Door objects handle blocking until opened.
+        // Door objects block until they open. The static frame must not also seal the opening.
         for (Door d : doors) {
-            int x0 = (int) (d.x / TILE);
-            int y0 = (int) (d.y / TILE);
-            int doorHeightTiles = (int) Math.ceil(d.h / TILE);
-            for (int x = x0; x < x0 + 2; x++) {
-                for (int y = y0; y < y0 + doorHeightTiles; y++) {
-                    if (x >= 0 && y >= 0 && x < mapWidth && y < mapHeight) {
-                        wall[x][y] = false;
+            fillWalkRect(Math.round(d.x), Math.round(d.y), Math.round(d.w), Math.round(d.h));
+        }
+        if (!inTutorialMap) {
+            // Corner caps (tile 64) sit on the floor passage just north of the Tiyanak door and
+            // pinch it shut. The cells are real floor; only these two caps are opened.
+            fillWalkRect(20 * TILE, 18 * TILE, TILE, TILE);
+            fillWalkRect(27 * TILE, 18 * TILE, TILE, TILE);
+        }
+    }
+
+    /**
+     * Floor tiles start walkable. Opaque pixels of wall tiles are then punched out, so a brick
+     * blocks where it is drawn and a thin edge highlight does not seal the whole cell.
+     * Empty space outside the floor stays blocked.
+     */
+    private void buildWalkMask(List<Tile> floorTiles, List<Tile> blockingTiles) {
+        int mw = mapWidth * TILE;
+        int mh = mapHeight * TILE;
+        walkMask = new boolean[mw * mh];
+        Pixmap tiles = new Pixmap(Gdx.files.internal(inTutorialMap ? "map/tutorial_tiles.png" : "map/tiles.png"));
+        int cols = tiles.getWidth() / TILE;
+        for (Tile t : floorTiles) {
+            fillWalkRect(t.x * TILE, t.y * TILE, TILE, TILE);
+        }
+        for (Tile t : blockingTiles) {
+            int col = t.id % cols;
+            int row = t.id / cols;
+            int originX = t.x * TILE;
+            int originY = t.y * TILE;
+            for (int py = 0; py < TILE; py++) {
+                for (int px = 0; px < TILE; px++) {
+                    int alpha = tiles.getPixel(col * TILE + px, row * TILE + py) & 0xff;
+                    if (alpha > 40) {
+                        int mx = originX + px;
+                        int my = originY + py;
+                        if (mx >= 0 && my >= 0 && mx < mw && my < mh) {
+                            walkMask[my * mw + mx] = false;
+                        }
                     }
                 }
+            }
+        }
+        tiles.dispose();
+    }
+
+    private void fillWalkRect(int x, int y, int w, int h) {
+        int mw = mapWidth * TILE;
+        int mh = mapHeight * TILE;
+        int x1 = Math.min(mw, x + w);
+        int y1 = Math.min(mh, y + h);
+        for (int py = Math.max(0, y); py < y1; py++) {
+            for (int px = Math.max(0, x); px < x1; px++) {
+                walkMask[py * mw + px] = true;
             }
         }
     }
 
-    private boolean isSolidLayer(String n) {
-        String s = n.toLowerCase(Locale.ROOT);
-        return s.equals("wall vertical")
+    private boolean isBlockingLayer(String n) {
+        String s = n.toLowerCase(Locale.ROOT).trim();
+        if (s.equals("wall vertical")
             || s.equals("wall horizontal")
-            || s.trim().equals("walls details")
-            || s.trim().equals("details wall/ doors");
+            || s.equals("walls details")
+            || s.equals("details wall/ doors")) {
+            return true;
+        }
+        return inTutorialMap && (s.equals("wall design") || s.equals("wall design 2"));
+    }
+
+    /** Highlight strips drawn along the edge of a floor tile. They are not the wall body. */
+    private boolean isEdgeTrim(int id) {
+        return !inTutorialMap && (id == 61 || id == 155 || id == 156 || id == 159);
     }
 
     private static boolean isStaticDoorFrameTile(int id) {
@@ -813,10 +830,12 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
     }
 
     private boolean isWalkablePoint(float x, float y) {
-        int tx = (int) Math.floor(x / TILE);
-        int ty = (int) Math.floor(y / TILE);
-        if (tx < 0 || ty < 0 || tx >= mapWidth || ty >= mapHeight) return false;
-        if (!floor[tx][ty] || wall[tx][ty]) return false;
+        int px = (int) Math.floor(x);
+        int py = (int) Math.floor(y);
+        int mw = mapWidth * TILE;
+        int mh = mapHeight * TILE;
+        if (px < 0 || py < 0 || px >= mw || py >= mh) return false;
+        if (!walkMask[py * mw + px]) return false;
         return !inDoor(x, y);
     }
 
