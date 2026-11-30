@@ -45,6 +45,8 @@ public class DungeonBound extends Game {
     private static final String PREF_VSYNC = "vsync";
     private static final String PREF_CONTROLS = "control_scheme";
     private static final String PREF_TUTORIAL_REPLAY = "tutorial_replay";
+    private static final String PREF_DIFFICULTY = "difficulty";
+    private static final String PREF_GAME_RESET = "game_reset";
     private static final String WIKI_ATLAS = "wiki/wiki.atlas";
     private static final String WIKI_BG = "wiki/background.png";
     private static final String WIKI_HEADER = "wiki/header.png";
@@ -169,6 +171,31 @@ public class DungeonBound extends Game {
         Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
         if (!prefs.getBoolean(PREF_TUTORIAL_REPLAY, false)) return false;
         prefs.putBoolean(PREF_TUTORIAL_REPLAY, false);
+        prefs.flush();
+        return true;
+    }
+
+    public static String getDifficultyPref() {
+        Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
+        return prefs.getString(PREF_DIFFICULTY, "Intermediate");
+    }
+
+    public static void setDifficultyPref(String diff) {
+        Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
+        prefs.putString(PREF_DIFFICULTY, diff);
+        prefs.flush();
+    }
+
+    public static void requestGameReset() {
+        Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
+        prefs.putBoolean(PREF_GAME_RESET, true);
+        prefs.flush();
+    }
+
+    public static boolean consumeGameReset() {
+        Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
+        if (!prefs.getBoolean(PREF_GAME_RESET, false)) return false;
+        prefs.putBoolean(PREF_GAME_RESET, false);
         prefs.flush();
         return true;
     }
