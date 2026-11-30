@@ -83,6 +83,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
         stageFont = HudStyle.createFont();
         stage = new Stage(hudViewport, batch);
         state.stats = stats;
+        state.difficulty = DungeonBound.getDifficultyPref();
         stats.setListener(this);
 
         sfxNotify = Gdx.audio.newSound(Gdx.files.internal("audio/sfx_quest_notif.wav"));
@@ -160,18 +161,27 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
          .line(N, tl("{r}BABALA:{/} Piliing mabuti! Ito ang magiging {y}Difficulty Mode{/} (Easy, Normal, Hard). Maaapektuhan nito ang HP at Attack sa laban!",
                       "{r}WARNING:{/} Choose carefully! This sets your {y}Difficulty Mode{/} (Easy, Normal, Hard). It directly affects HP and Attack in combat!"))
          .options(
-             optRunReply(tl("Baguhan lang (Easy: +HP at +ATK mo)", "Beginner (Easy: Bonus HP & ATK)"),
+             optRunReply(tl("Baguhan lang ako", "I'm a beginner"),
                  () -> chooseDifficulty("Beginner"),
                  N, tl("{g}[EASY MODE]{/} Walang problema! Pinalakas ko ang iyong HP at Attack para makapag-ensayo ka nang ligtas.",
-                       "{g}[EASY MODE]{/} No worries! I boosted your HP and Attack so you can adventure safely.")),
-             optRunReply(tl("Sakto lang (Normal: Balanseng hamon)", "Average (Normal: Balanced stats)"),
+                       "{g}[EASY MODE]{/} No worries! I boosted your HP and Attack so you can adventure safely."))
+                 .hover(new Color(0.55f, 1f, 0.55f, 1f),
+                     tl("{g}[EASY MODE]{/} Mas mataas ang HP (150 HP) at Attack (48 ATK / 36 MATK). Mas mahina (-25%) at mas mababa ang HP (-20%) ng mga kalaban.",
+                        "{g}[EASY MODE]{/} Higher player HP (150 HP) & Attack (48 ATK / 36 MATK). Enemies have -20% HP and deal -25% damage.")),
+             optRunReply(tl("Sakto lang ang galing ko", "Average skill"),
                  () -> chooseDifficulty("Intermediate"),
-                 N, tl("{y}[NORMAL MODE]{/} Sakto! Karaniwang HP at Attack—tamang-tama at balanseng hamon ang mararanasan mo.",
-                       "{y}[NORMAL MODE]{/} Fair enough! Standard HP and Attack—a balanced challenge.")),
-             optRunReply(tl("Sanay na ako (Hard: Mas malakas ang kalaban!)", "Pro (Hard: Stronger enemies!)"),
+                 N, tl("{y}[NORMAL MODE]{/} Sakto! Karaniwang HP at Attack—mas mapanghamon pero balanseng laban.",
+                       "{y}[NORMAL MODE]{/} Fair enough! Standard HP and Attack—a true balanced challenge."))
+                 .hover(new Color(1f, 0.88f, 0.45f, 1f),
+                     tl("{y}[NORMAL MODE]{/} Karaniwang 100 HP at 42 ATK. Mas pinalakas ang mga kalaban (+15% HP at +15% Damage) para sa tamang hamon.",
+                        "{y}[NORMAL MODE]{/} Standard 100 HP & 42 ATK. Enemies have +15% HP and +15% Damage for a solid challenge.")),
+             optRunReply(tl("Sanay na sanay na ako!", "I'm a pro!"),
                  () -> chooseDifficulty("Hardcore"),
-                 N, tl("{r}[HARD MODE]{/} Matapang! Mas makukunat at mas mataas ang HP at Attack ng mga halimaw para sa 'yo, hehe.",
-                       "{r}[HARD MODE]{/} Confident! Monsters will have higher HP and hit much harder, hehe.")))
+                 N, tl("{r}[HARD MODE]{/} Matapang! Mas makukunat at mas masakit umatake ang mga halimaw para sa 'yo, hehe.",
+                       "{r}[HARD MODE]{/} Confident! Monsters will have higher HP and hit much harder, hehe."))
+                 .hover(new Color(1f, 0.55f, 0.55f, 1f),
+                     tl("{r}[HARD MODE - BABALA!]{/} Matinding hamon! Mas makunat (+45% HP) at mas masakit umatake (+45% Damage) ang lahat ng halimaw!",
+                        "{r}[HARD MODE - WARNING!]{/} Intense challenge! All enemies have +45% HP and deal +45% Damage!")))
          .line(N, tl("Tutulungan kitang masanay sa mundong ito.",
                       "I'll help you get used to this world."))
          .line(P, tl("(Alahh, natrap ba ako sa laro? Paano na ako makakauwi >o<)",
@@ -479,6 +489,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
 
     private void chooseDifficulty(String diff) {
         state.difficulty = diff;
+        DungeonBound.setDifficultyPref(diff);
         if (onDifficultySelected != null) {
             onDifficultySelected.accept(diff);
         }

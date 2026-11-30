@@ -73,6 +73,8 @@ public final class SettingsScreen extends ScreenAdapter {
     private GameControls.Action listening = null;
     private String toast = "";
     private float toastTimer = 0f;
+    private String pendingDiff = null;
+    private int confirmSel = 1;         // 0 = Oo/I-reset, 1 = Kanselahin
 
     public SettingsScreen(DungeonBound game, AccountService account, Runnable onBack) {
         this.game = game;
@@ -172,6 +174,22 @@ public final class SettingsScreen extends ScreenAdapter {
         // 1: Gameplay Layout (control scheme, key bindings, tutorial)
         List<Row> gp = new ArrayList<>();
         gp.add(new Row() {
+            @Override String label() { return text("Antas ng Hirap", "Difficulty Mode"); }
+            @Override String value() { return difficultyLabel(DungeonBound.getDifficultyPref()); }
+            @Override void adjust(int dir) {
+                String cur = DungeonBound.getDifficultyPref();
+                String[] modes = {"Beginner", "Intermediate", "Hardcore"};
+                int idx = 1;
+                for (int i = 0; i < modes.length; i++) if (modes[i].equalsIgnoreCase(cur)) idx = i;
+                int next = (idx + dir + modes.length) % modes.length;
+                if (!modes[next].equalsIgnoreCase(cur)) {
+                    pendingDiff = modes[next];
+                    confirmSel = 1;
+                }
+            }
+            @Override void activate() { adjust(1); }
+        });
+        gp.add(new Row() {
             @Override String label() { return text("Kontrol sa Laro", "Control Mode"); }
             @Override String value() { return DungeonBound.getControlSchemePref().label; }
             @Override void adjust(int dir) {
@@ -252,6 +270,25 @@ public final class SettingsScreen extends ScreenAdapter {
     private void showToast(String s) {
         toast = s;
         toastTimer = 2f;
+    }
+
+    /** Called when the player confirms the difficulty reset dialog. */
+    private void applyConfirm() {
+        if (confirmSel == 0 && pendingDiff != null) {
+            DungeonBound.setDifficultyPref(pendingDiff);
+            DungeonBound.requestGameReset();
+            pendingDiff = null;
+            AudioManager.getInstance().playSettingsClick();
+            onBack.run();
+        } else {
+            pendingDiff = null;
+        }
+    }
+
+    private String difficultyLabel(String d) {
+        if ("Beginner".equalsIgnoreCase(d))  return tl ? "MADALI (Easy)"   : "EASY";
+        if ("Hardcore".equalsIgnoreCase(d))  return tl ? "MAHIRAP (Hard)"  : "HARD";
+        return "NORMAL";
     }
 
     // ------------------------------------------------------------- navigation
@@ -336,6 +373,23 @@ public final class SettingsScreen extends ScreenAdapter {
                 listening = null;
                 return true;
             }
+            // confirm dialog intercepts all input
+            if (pendingDiff != null) {
+                if (isLeft(k) || isRight(k) || isUp(k) || isDown(k)) {
+                    confirmSel = 1 - confirmSel;   // toggle between 0 and 1
+                    AudioManager.getInstance().playSettingsHover();
+                    return true;
+                }
+                if (isSelect(k)) {
+                    applyConfirm();
+                    return true;
+                }
+                if (isBack(k)) {
+                    pendingDiff = null;
+                    return true;
+                }
+                return true;
+            }
             if (isUp(k)) { move(-1); return true; }
             if (isDown(k)) { move(1); return true; }
             if (isRight(k)) {
@@ -408,6 +462,23 @@ public final class SettingsScreen extends ScreenAdapter {
         @Override
         public boolean touchDown(int sx, int sy, int pointer, int button) {
             if (listening != null) { listening = null; return true; }
+            // confirm dialog intercepts touch
+            if (pendingDiff != null) {
+                Vector2 p = toUi(sx, sy);
+                int pw = 310, ph = 130;
+                int dlgX = (640 - pw) / 2, dlgY = (360 - ph) / 2;
+                int bw = 120, bh = 26, gap = 10;
+                int bTotalW = bw * 2 + gap;
+                int bx0 = dlgX + (pw - bTotalW) / 2;
+                int bx1 = bx0 + bw + gap;
+                int bby = dlgY + 14;
+                if (p.x >= bx0 && p.x < bx0 + bw && p.y >= bby && p.y < bby + bh) {
+                    confirmSel = 0; applyConfirm();
+                } else if (p.x >= bx1 && p.x < bx1 + bw && p.y >= bby && p.y < bby + bh) {
+                    pendingDiff = null;
+                }
+                return true;
+            }
             Vector2 p = toUi(sx, sy);
             int l = leftHit(p.x, p.y);
             if (l >= 0) {
@@ -495,6 +566,60 @@ public final class SettingsScreen extends ScreenAdapter {
         // content panel (9-slice din)
         panel.draw(ui.batch, PX, Ui.up(PY, PH), PW, PH);
         drawContent();
+
+        ui.batch.end();
+
+        // ---- confirm dialog para sa difficulty reset ----
+        if (pendingDiff != null) {
+            drawConfirmDialog();
+        }
+    }
+
+    /** Semi-transparent overlay + warning panel para sa difficulty reset confirm. */
+    private void drawConfirmDialog() {
+        // dark overlay
+        ui.batch.begin();
+        ui.rect(0, 0, 640, 360, new Color(0f, 0f, 0f, 0.65f));
+
+        // panel
+        int pw = 310, ph = 130;
+        int px = (640 - pw) / 2, py = (360 - ph) / 2;
+        ui.rect(px - 2, py - 2, pw + 4, ph + 4, Color.valueOf("cc3030"));   // red border
+        ui.rect(px, py, pw, ph, new Color(0.08f, 0.06f, 0.05f, 1f));         // dark fill
+
+        // header
+        String header = tl ? "\u26a0 BABALA!" : "\u26a0 WARNING!";
+        ui.text(ui.title, header, px + 10, py + ph - 16, Color.valueOf("ff5555"));
+
+        // body
+        String mode  = difficultyLabel(pendingDiff);
+        String body1 = tl
+                ? "Papalitan ang Antas ng Hirap ng: " + mode
+                : "Difficulty will change to: " + mode;
+        String body2 = tl
+                ? "Miri-reset ang levels at pera sa simula!"
+                : "Your levels and money will be reset!";
+        ui.text(ui.body, body1, px + 10, py + ph - 42, Ui.CREAM);
+        ui.text(ui.body, body2, px + 10, py + ph - 60, new Color(1f, 0.85f, 0.5f, 1f));
+
+        // buttons
+        int bw = 120, bh = 26, gap = 10;
+        int bTotalW = bw * 2 + gap;
+        int bx0 = px + (pw - bTotalW) / 2;
+        int bby = py + 14;
+
+        // [I-reset] (sel=0) / [Kanselahin] (sel=1)
+        boolean s0 = confirmSel == 0, s1 = confirmSel == 1;
+        ui.rect(bx0,           bby, bw, bh, s0 ? Color.valueOf("ff5555") : Ui.EDGE);
+        ui.rect(bx0 + 1,       bby + 1, bw - 2, bh - 2, s0 ? new Color(0.6f,0.1f,0.1f,1f) : Ui.BTN);
+        ui.text(ui.body, tl ? "I-reset at Ituloy" : "Reset & Continue",
+                bx0 + 8, bby + bh - 8, s0 ? Ui.CREAM : Ui.SUB);
+
+        int bx1 = bx0 + bw + gap;
+        ui.rect(bx1,           bby, bw, bh, s1 ? Ui.GOLD : Ui.EDGE);
+        ui.rect(bx1 + 1,       bby + 1, bw - 2, bh - 2, s1 ? Ui.BTN_ON : Ui.BTN);
+        ui.text(ui.body, tl ? "Kanselahin" : "Cancel",
+                bx1 + 8, bby + bh - 8, s1 ? Ui.GOLD : Ui.SUB);
 
         ui.batch.end();
     }

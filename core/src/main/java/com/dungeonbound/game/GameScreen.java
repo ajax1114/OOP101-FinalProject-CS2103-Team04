@@ -658,50 +658,44 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
     }
 
     public int getBaseMaxHp() {
-        String diff = story != null && story.state != null ? story.state.difficulty : "Intermediate";
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
         if ("Beginner".equalsIgnoreCase(diff)) return 150;
         return BASE_HP;
     }
 
     public int getBaseAtk() {
-        String diff = story != null && story.state != null ? story.state.difficulty : "Intermediate";
-        if ("Beginner".equalsIgnoreCase(diff)) return 52;
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 48;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 40;
         return BASE_ATK;
     }
 
     public int getBaseMatk() {
-        String diff = story != null && story.state != null ? story.state.difficulty : "Intermediate";
-        if ("Beginner".equalsIgnoreCase(diff)) return 38;
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 36;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 28;
         return BASE_MATK;
     }
 
     public float getEnemyHpMultiplier() {
-        String diff = story != null && story.state != null ? story.state.difficulty : "Intermediate";
-        if ("Beginner".equalsIgnoreCase(diff)) return 0.85f;
-        if ("Hardcore".equalsIgnoreCase(diff)) return 1.35f;
-        return 1.0f;
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 0.80f;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 1.45f;
+        return 1.15f;
     }
 
     public float getEnemyDamageMultiplier() {
-        String diff = story != null && story.state != null ? story.state.difficulty : "Intermediate";
-        if ("Beginner".equalsIgnoreCase(diff)) return 0.80f;
-        if ("Hardcore".equalsIgnoreCase(diff)) return 1.35f;
-        return 1.0f;
+        String diff = story != null && story.state != null ? story.state.difficulty : DungeonBound.getDifficultyPref();
+        if ("Beginner".equalsIgnoreCase(diff)) return 0.75f;
+        if ("Hardcore".equalsIgnoreCase(diff)) return 1.45f;
+        return 1.15f;
     }
 
     public void applyDifficulty(String difficulty) {
-        int targetHp = getBaseMaxHp();
-        int targetAtk = getBaseAtk();
-        int targetMatk = getBaseMatk();
-
-        int hpDiff = targetHp - BASE_HP;
-        int atkDiff = targetAtk - BASE_ATK;
-        int matkDiff = targetMatk - BASE_MATK;
-
-        playerMaxHp = Math.max(BASE_HP, BASE_HP + hpDiff);
+        playerMaxHp = getBaseMaxHp();
         playerHp = playerMaxHp;
-        playerAtk = Math.max(BASE_ATK, BASE_ATK + atkDiff);
-        playerMatk = Math.max(BASE_MATK, BASE_MATK + matkDiff);
+        playerAtk = getBaseAtk();
+        playerMatk = getBaseMatk();
 
         // Update active enemies with the new difficulty stats
         for (Enemy e : enemies) {
@@ -1560,6 +1554,32 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             }
         });
         Gdx.input.setInputProcessor(input);
+        if (DungeonBound.consumeGameReset()) {
+            story.state.difficulty = DungeonBound.getDifficultyPref();
+            playerMaxHp = getBaseMaxHp();
+            playerHp = playerMaxHp;
+            playerAtk = getBaseAtk();
+            playerMatk = getBaseMatk();
+            playerMp = playerMaxMp;
+            fireCooldown = 0f;
+            story.stats.level = 1;
+            story.stats.xp = 0;
+            knownLevel = 1;
+            story.state.coins = 0;
+            pesos = 0;
+            pendingLevelUps = 0;
+            levelUpWindow.close();
+            floatTexts.clear();
+            fireballs.clear();
+            gameWon = false;
+            gameOver = false;
+            gameOverSoundPlayed = false;
+            victorySoundPlayed = false;
+            lowHpSfxCooldown = 0f;
+            tutorialBossDefeated = false;
+            beginLevel(0);
+            if (!inTutorialMap && level == WITH_BOSS_STAGE) spawnStageSmalls(level);
+        }
         if (DungeonBound.consumeTutorialReplay()) {
             story.replayTutorial();
         } else {

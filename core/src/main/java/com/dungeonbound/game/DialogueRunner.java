@@ -47,8 +47,15 @@ public class DialogueRunner implements Disposable {
 
     public static class Option {
         final String text; final Reply reply; final String gotoLabel; final Runnable run;
+        Color hoverColor;
+        String desc;
         Option(String text, Reply reply, String gotoLabel, Runnable run) {
             this.text = text; this.reply = reply; this.gotoLabel = gotoLabel; this.run = run; }
+        public Option hover(Color color, String description) {
+            this.hoverColor = color;
+            this.desc = description;
+            return this;
+        }
     }
 
     private static class Step {
@@ -224,9 +231,29 @@ public class DialogueRunner implements Disposable {
             img.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent e, float px, float py) { pick(idx); }
                 @Override public void enter(InputEvent e, float x, float y2, int pointer, Actor from) {
-                    if (pointer == -1) fImg.setColor(1f, 0.88f, 0.65f, 1f); }
+                    if (pointer == -1) {
+                        Option opt = (current != null && current.type == Type.OPTIONS && idx < current.options.size)
+                            ? current.options.get(idx) : null;
+                        if (opt != null && opt.hoverColor != null) {
+                            fImg.setColor(opt.hoverColor);
+                        } else {
+                            fImg.setColor(1f, 0.88f, 0.65f, 1f);
+                        }
+                        if (opt != null && opt.desc != null && !opt.desc.isEmpty()) {
+                            text.setText(fill(opt.desc));
+                            text.finish();
+                        }
+                    }
+                }
                 @Override public void exit(InputEvent e, float x, float y2, int pointer, Actor to) {
-                    if (pointer == -1) fImg.setColor(Color.WHITE); }
+                    if (pointer == -1) {
+                        fImg.setColor(Color.WHITE);
+                        if (current != null && current.type == Type.OPTIONS && hasOptionDescriptions(current)) {
+                            text.setText(fill(defaultOptionsHint()));
+                            text.finish();
+                        }
+                    }
+                }
             });
             Label lbl = new Label("", ink);
             lbl.setAlignment(Align.center);
@@ -361,7 +388,13 @@ public class DialogueRunner implements Disposable {
                     current = s;
                     boxGroup.setVisible(true);
                     setSpeaker(playerSpeaker);
-                    text.clear();
+                    layoutText();
+                    if (hasOptionDescriptions(s)) {
+                        text.setText(fill(defaultOptionsHint()));
+                        text.finish();
+                    } else {
+                        text.clear();
+                    }
                     float maxW = BAR_W * (1 - 2 * BAR_PAD);
                     for (int i = 0; i < 3; i++) {
                         boolean has = i < s.options.size;
@@ -388,6 +421,20 @@ public class DialogueRunner implements Disposable {
         layoutText();
         text.setText(fill(t));
         anim = 0f;
+    }
+
+    private static boolean hasOptionDescriptions(Step s) {
+        if (s == null || s.options == null) return false;
+        for (Option o : s.options) {
+            if (o.desc != null && !o.desc.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private static String defaultOptionsHint() {
+        return Lang.isTL()
+            ? "{y}Itutok ang mouse sa bawat pagpipilian para makita ang detalye at babala.{/}"
+            : "{y}Hover over each option to preview details and warnings.{/}";
     }
 
     // ---------- name input ----------
