@@ -3,6 +3,7 @@ package com.dungeonbound.game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -25,6 +26,9 @@ public class PlayerHud {
     private final Rectangle moneyRect = new Rectangle();
     private final Rectangle xpRect = new Rectangle();
     private float s = 1f; // HUD scale
+
+    // the profile picture image; static so it is loaded only once
+    private static Texture face;
 
     public PlayerHud(BitmapFont font) {
         this.font = font;
@@ -117,8 +121,17 @@ public class PlayerHud {
 
         batch.begin();
         float pad = 5f * s;
-        batch.draw(portrait, profileRect.x + pad, profileRect.y + pad,
-            profileRect.width - 2f * pad, profileRect.height - 2f * pad);
+        if (face == null && Gdx.files.internal("dungeon/player/portrait.png").exists()) {
+            face = new Texture(Gdx.files.internal("dungeon/player/portrait.png"));
+            face.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        float faceX = profileRect.x + pad, faceY = profileRect.y + pad;
+        float faceSize = profileRect.width - 2f * pad;
+        if (face != null) {
+            batch.draw(face, faceX, faceY, faceSize, faceSize);
+        } else {
+            batch.draw(portrait, faceX, faceY, faceSize, faceSize); // portrait.png not found
+        }
 
         HudStyle.setPx(font, 10f * s);
         HudStyle.drawCenteredShadow(batch, font, "HP " + hp + "/" + maxHp,
