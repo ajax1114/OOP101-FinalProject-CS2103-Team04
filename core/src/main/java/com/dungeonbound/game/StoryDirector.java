@@ -44,7 +44,7 @@ public class StoryDirector implements PlayerStats.Listener, Disposable {
     private static final int KEY_QUEST = Input.Keys.Q;
 
     // The player's sprite rectangle relative to (px, py), same as GameScreen draws it.
-    private static final float PLAYER_W = 38f, PLAYER_H = 54f, PLAYER_OFF_X = -19f, PLAYER_OFF_Y = -7f;
+    private static final float PLAYER_W = 34f, PLAYER_H = 46f, PLAYER_OFF_X = -17f, PLAYER_OFF_Y = -7f;
     private static final float SUN_SIZE = 130f;
 
     private final Texture texNorsh, texPortraitNorsh, texPortraitLeo, texPortraitPlayer;

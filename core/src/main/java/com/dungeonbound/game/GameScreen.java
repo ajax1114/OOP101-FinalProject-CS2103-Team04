@@ -194,7 +194,13 @@ public class GameScreen implements Screen {
     private final Random random = new Random(412);
 
     private float px, py, playerAnimTime, playerAttackTime;
+    private float playerIdleTime;          // seconds since the feet last actually moved
+    private boolean playerMoving;          // true when the last update displaced the player
     private int facing = 3; // 0 up, 1 down, 2 left, 3 right
+
+    /** Planted frames (index in each walk strip) + keys, used when the character stands still. */
+    private static final int[] IDLE_FRAME = {1, 1, 1, 1};                 // up, down, left, right (feet together)
+    private static final String[] WALK_KEY = {"up", "down", "left", "right"};
     private static final int BASE_HP = 100;       // starting stats; the level-up window raises them
     private static final int BASE_ATK = 42;        // sword damage
     private static final int BASE_MATK = 30;       // fireball damage
@@ -371,7 +377,7 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         }
         buttons = new ActionButtons(hudViewport);
         fireballs = new Fireballs();
-        portrait = new TextureRegion(playerFrames.get("down")[0], 22, 28, 56, 56); // head and shoulders
+        portrait = new TextureRegion(playerFrames.get("downDetail")[0], 22, 28, 56, 56); // head and shoulders
     }
 
     private BitmapFont createFont(int size) {
@@ -570,7 +576,11 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
     }
 
     private void loadPlayer() {
-        playerFrames.put("down", splitStrip(getTex("player/walk_down.png"), 8));
+        // The front view is built from the same small sprite as up/left/right (same body, same palette),
+        // so the character keeps its look when it turns. 7 frames, matching walk_up.
+        playerFrames.put("down", splitStrip(getTex("player/walk_down_game.png"), 7));
+        // ...while the detailed front art is kept for the portrait / level-up.
+        playerFrames.put("downDetail", splitStrip(getTex("player/walk_down.png"), 8));
         playerFrames.put("up", splitStrip(getTex("player/walk_up.png"), 7));
         playerFrames.put("left", splitStrip(getTex("player/walk_left.png"), 8));
         playerFrames.put("right", splitStrip(getTex("player/walk_right.png"), 9));
@@ -926,6 +936,9 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
     }
 
     private void updateGame(float dt) {
+        // Any early return (dialogue, level-up window, inventory, pause) must not leave the walk cycle running.
+        playerMoving = false;
+        playerIdleTime += dt;
         if (gameOver || gameWon) {
             if (Gdx.input.isKeyJustPressed(Keys.ESCAPE)) {
                 openPauseMenu();
@@ -1069,19 +1082,26 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             } else {
                 facing = dy < 0f ? 0 : 1;
             }
+        }
+
+        // Walk animation and footsteps follow the feet, not the key: pushing a wall keeps the sprite calm.
+        float oldPx = px, oldPy = py;
+        float speed = 2.35f * 60f * dt;
+        movePlayer(dx * speed, dy * speed);
+        playerMoving = Math.abs(px - oldPx) > 0.001f || Math.abs(py - oldPy) > 0.001f;
+
+        if (playerMoving) {
             playerAnimTime += dt;
-            // Footstep SFX every FOOTSTEP_INTERVAL seconds while moving
+            playerIdleTime = 0f;
+            // Footstep SFX every FOOTSTEP_INTERVAL seconds while actually moving
             footstepTimer -= dt;
             if (footstepTimer <= 0f) {
                 AudioManager.getInstance().playFootstep();
                 footstepTimer = FOOTSTEP_INTERVAL;
             }
         } else {
-            footstepTimer = 0f; // reset so next step fires immediately
+            footstepTimer = 0f; // reset so the next step fires immediately
         }
-
-        float speed = 2.35f * 60f * dt;
-        movePlayer(dx * speed, dy * speed);
 
         int playerTileX = (int) Math.floor(px / TILE);
         int playerTileY = (int) Math.floor(py / TILE);
@@ -1689,18 +1709,27 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             }
         }
 
+        boolean idle = playerAttackTime <= 0f && !playerMoving;
         TextureRegion[] pAnim = playerAttackTime > 0f
             ? playerFrames.get(facing == 2 ? "swordLeft" : "swordRight")
-            : playerFrames.get(facing == 0 ? "up" : facing == 1 ? "down" : facing == 2 ? "left" : "right");
+            : playerFrames.get(WALK_KEY[facing]);
         float pTime = playerAttackTime > 0f ? Math.max(0f, 0.42f - playerAttackTime) : playerAnimTime;
         float pFps = playerAttackTime > 0f ? 14f : 10f;
-        TextureRegion pFrame = getAnimFrame(pAnim, pTime, pFps);
-        float pw = playerAttackTime > 0f ? 50f : (facing == 1 ? 38f : 34f);
-        float ph = playerAttackTime > 0f ? 50f : (facing == 1 ? 54f : 46f);
+        TextureRegion pFrame;
+        float idleBob = 0f;
+        if (idle) {
+            TextureRegion[] idleFrames = playerFrames.get(WALK_KEY[facing]);
+            pFrame = idleFrames[Math.min(IDLE_FRAME[facing], idleFrames.length - 1)];
+            idleBob = 1.5f * (0.5f + 0.5f * (float) Math.sin(playerIdleTime * 4.6f)); // breathing
+        } else {
+            pFrame = getAnimFrame(pAnim, pTime, pFps);
+        }
+        float pw = playerAttackTime > 0f ? 50f : 34f;
+        float ph = playerAttackTime > 0f ? 50f : 46f;
         story.renderWorldBehindPlayer(batch, worldHeight, px, py);    // level-up sun, BEHIND the player
         if (pFrame != null) {
             if (playerHurtTime > 0f) batch.setColor(1f, 0.55f, 0.55f, 1f);
-            batch.draw(pFrame, px - pw / 2f, toWorldY(py - ph + 7f, ph), pw, ph);
+            batch.draw(pFrame, px - pw / 2f, toWorldY(py - ph + 7f, ph) + idleBob, pw, ph);
             batch.setColor(Color.WHITE);
         }
 
