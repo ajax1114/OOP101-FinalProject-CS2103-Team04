@@ -1495,11 +1495,11 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
             e.dying = true;
             e.deathTime = 0f;
             e.action = "die";
-            if (e.boss) {
-                boolean newly = WikiProgress.unlock(e.type);
-                if (newly && !inTutorialMap) {
-                    cardUnlockModal.open(e.type);
-                }
+            // Bosses and the small folklore creatures (balbal, berberoka, amalanhig)
+            // all have Bestiary entries; unlock the card the first time each one falls.
+            boolean newly = WikiProgress.unlock(e.type);
+            if (newly && !inTutorialMap) {
+                cardUnlockModal.open(e.type);
             }
             giveReward(e);
             story.onEnemyKilled(e.type);     // quest objectives, Norsh's goodbye after the first Tiyanak, "continue your journey"
