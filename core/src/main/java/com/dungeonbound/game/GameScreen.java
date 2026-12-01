@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -586,6 +587,72 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         playerFrames.put("right", splitStrip(getTex("player/walk_right.png"), 9));
         playerFrames.put("swordLeft", splitStrip(getTex("player/sword_left.png"), 6));
         playerFrames.put("swordRight", splitStrip(getTex("player/sword_right.png"), 6));
+        alignPlayerFeet();
+    }
+
+    // ---- feet alignment: every walk frame (and every direction) is drawn so the feet touch the same spot ----
+    private static final float PLAYER_DRAW_W = 34f, PLAYER_DRAW_H = 46f;
+    private final Map<String, float[]> feetShiftY = new HashMap<>(); // per frame: extra y so the feet stay on the ground
+    private final Map<String, Float> feetShiftX = new HashMap<>();   // per direction: extra x so the feet stay centred
+
+    private static class FeetInfo {
+        float[] gap;   // space (game pixels) between the feet and the bottom edge of the frame
+        float idleX;   // x of the feet centre in the standing frame (game pixels)
+    }
+
+    /** Reads the strip's pixels and finds the lowest opaque row (the feet) of every frame. */
+    private FeetInfo measureFeet(String path, int frames, int idleFrame) {
+        Texture tex = getTex(path);
+        TextureData td = tex.getTextureData();
+        if (!td.isPrepared()) td.prepare();
+        Pixmap pm = td.consumePixmap();
+        int cw = pm.getWidth() / frames, ch = pm.getHeight();
+        FeetInfo fi = new FeetInfo();
+        fi.gap = new float[frames];
+        for (int f = 0; f < frames; f++) {
+            int bottom = -1;
+            for (int y = ch - 1; y >= 0 && bottom < 0; y--) {
+                for (int x = 0; x < cw; x++) {
+                    if ((pm.getPixel(f * cw + x, y) & 0xff) != 0) { bottom = y; break; }
+                }
+            }
+            if (bottom < 0) bottom = ch - 1;
+            fi.gap[f] = (ch - 1 - bottom) * PLAYER_DRAW_H / ch;
+            if (f == idleFrame) {
+                int min = cw, max = -1;
+                for (int y = Math.max(0, bottom - 5); y <= bottom; y++) {
+                    for (int x = 0; x < cw; x++) {
+                        if ((pm.getPixel(f * cw + x, y) & 0xff) != 0) { min = Math.min(min, x); max = Math.max(max, x); }
+                    }
+                }
+                fi.idleX = max < 0 ? PLAYER_DRAW_W / 2f : (min + max) / 2f / cw * PLAYER_DRAW_W;
+            }
+        }
+        if (td.disposePixmap()) pm.dispose();
+        return fi;
+    }
+
+    private void alignPlayerFeet() {
+        feetShiftY.clear();
+        feetShiftX.clear();
+        try {
+            FeetInfo down = measureFeet("player/walk_down_game.png", 7, IDLE_FRAME[1]);
+            float targetGap = down.gap[Math.min(IDLE_FRAME[1], down.gap.length - 1)];
+            float targetX = down.idleX;
+            String[] keys = {"up", "down", "left", "right"};
+            String[] files = {"player/walk_up.png", "player/walk_down_game.png", "player/walk_left.png", "player/walk_right.png"};
+            int[] frames = {7, 7, 8, 9};
+            for (int i = 0; i < keys.length; i++) {
+                FeetInfo fi = measureFeet(files[i], frames[i], IDLE_FRAME[i]);
+                float[] sy = new float[fi.gap.length];
+                for (int f = 0; f < sy.length; f++) sy[f] = targetGap - fi.gap[f];
+                feetShiftY.put(keys[i], sy);
+                feetShiftX.put(keys[i], targetX - fi.idleX);
+            }
+        } catch (Exception ex) {
+            feetShiftY.clear(); // if anything goes wrong, draw like before
+            feetShiftX.clear();
+        }
     }
 
     private TextureRegion[] getEnemyStrip(String type, String state) {
@@ -1716,20 +1783,31 @@ private int pesos = START_PESOS;            // money, shown as the peso sign in 
         float pTime = playerAttackTime > 0f ? Math.max(0f, 0.42f - playerAttackTime) : playerAnimTime;
         float pFps = playerAttackTime > 0f ? 14f : 10f;
         TextureRegion pFrame;
-        float idleBob = 0f;
+        int pIdx = 0;
+        float idleShade = 1f; // 1 = normal colour; dips a little while standing still (breathing look, no movement)
         if (idle) {
             TextureRegion[] idleFrames = playerFrames.get(WALK_KEY[facing]);
-            pFrame = idleFrames[Math.min(IDLE_FRAME[facing], idleFrames.length - 1)];
-            idleBob = 1.5f * (0.5f + 0.5f * (float) Math.sin(playerIdleTime * 4.6f)); // breathing
+            pIdx = Math.min(IDLE_FRAME[facing], idleFrames.length - 1);
+            pFrame = idleFrames[pIdx];
+            idleShade = 1f - 0.10f * (0.5f - 0.5f * (float) Math.cos(playerIdleTime * 2.2f)); // colour breathing, sprite stays still
         } else {
             pFrame = getAnimFrame(pAnim, pTime, pFps);
+            if (pAnim != null && pAnim.length > 0) pIdx = ((int) (pTime * pFps)) % pAnim.length;
+        }
+        float feetOffX = 0f, feetOffY = 0f; // keeps the feet planted on the same spot in every frame
+        if (playerAttackTime <= 0f) {
+            float[] sy = feetShiftY.get(WALK_KEY[facing]);
+            Float sx = feetShiftX.get(WALK_KEY[facing]);
+            if (sy != null && pIdx < sy.length) feetOffY = sy[pIdx];
+            if (sx != null) feetOffX = sx;
         }
         float pw = playerAttackTime > 0f ? 50f : 34f;
         float ph = playerAttackTime > 0f ? 50f : 46f;
         story.renderWorldBehindPlayer(batch, worldHeight, px, py);    // level-up sun, BEHIND the player
         if (pFrame != null) {
             if (playerHurtTime > 0f) batch.setColor(1f, 0.55f, 0.55f, 1f);
-            batch.draw(pFrame, px - pw / 2f, toWorldY(py - ph + 7f, ph) + idleBob, pw, ph);
+            else if (idleShade < 1f) batch.setColor(idleShade, idleShade, idleShade, 1f);
+            batch.draw(pFrame, px - pw / 2f + feetOffX, toWorldY(py - ph + 7f, ph) + feetOffY, pw, ph);
             batch.setColor(Color.WHITE);
         }
 
