@@ -63,7 +63,7 @@ The editable art lives in `wiki-src/`. Rebuild the packed `assets/wiki/wiki.atla
 python tools/pack_wiki_atlas.py
 ```
 
-Animation sheets (`wiki-src/anim_<id>.png`) are horizontal strips of square `256x256` frames — the frame count varies per creature (the original five have 9, Berberoka/Balbal/Amalanhig have 4, taken from their reference GIFs). The packer splits them into `anim_<id>` regions with index `0..n` and refuses empty frames or frames that would be written out of order.
+Animation sheets (`wiki-src/anim_<id>.png`) are horizontal strips of square `256x256` frames — the frame count varies per creature (the original five have 9; Berberoka, Balbal and Amalanhig have 4, built from the supplied reference art). The packer splits them into `anim_<id>` regions with index `0..n`, refuses empty frames, and refuses frames that would be written out of order. A source pose that runs off its own canvas is skipped rather than shown clipped.
 
 ---
 
