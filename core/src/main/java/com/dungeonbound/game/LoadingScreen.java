@@ -106,7 +106,7 @@ public class LoadingScreen implements Screen {
         assets.load("map/DoorAnimation.png", Texture.class, nearest);
 
         String[] playerStrips = {
-            "player/walk_down.png", "player/walk_up.png",
+            "player/walk_down.png", "player/walk_down_game.png", "player/walk_up.png",
             "player/walk_left.png", "player/walk_right.png",
             "player/sword_left.png", "player/sword_right.png"
         };

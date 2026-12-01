@@ -1,6 +1,7 @@
 package com.dungeonbound.game;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -25,6 +26,12 @@ public class Player implements Disposable {
     private static final float SPEED = 110f;          // world pixels per second
     private static final float FEET_HALF_W = 7f;      // collision box (at the feet) half width
     private static final float FEET_H = 5f;           // collision box height
+    private static final float ATTACK_GROW = 1.5f;    // size while attacking (1 = normal)
+    private static final float GROW_TIME = 0.08f;     // seconds to grow
+    private static final float SHRINK_TIME = 0.12f;   // seconds to go back to normal
+
+    private static final float COLOR_BREATH_SPEED = 2f;  // bigger = faster (color only, no movement)
+    private static final float COLOR_BREATH_DIM = 0.10f;  // how much darker at the lowest point (0.10 = 10%)
 
     public float x, y;
 
@@ -38,14 +45,17 @@ public class Player implements Disposable {
     private boolean moving, attacking;
     private float stateTime;
     private float castTime; // > 0 while casting a fireball
+    private float idleTime; // seconds spent standing still (drives the float)
 
     private final Anim walkDown, walkUp, walkLeft, walkRight, swordLeft, swordRight;
+
+    private final Texture shadow = makeShadow(); // soft dark oval under the feet
 
     public Player(float startX, float startY) {
         x = startX;
         y = startY;
         // file, frames, cell w, cell h, anchorX, feetY, scale, smooth
-        walkDown = load("dungeon/player/walk_down.png", 8, 100, 150, 51, 132, 0.36f, true);
+        walkDown = load("dungeon/player/walk_down.png", 8, 48, 62, 24, 48, 1f, false);
         walkUp = load("dungeon/player/walk_up.png", 7, 48, 62, 24, 48, 1f, false);
         walkLeft = load("dungeon/player/walk_left.png", 8, 48, 62, 24.5f, 48, 1f, false);
         walkRight = load("dungeon/player/walk_right.png", 9, 50, 64, 23.5f, 49, 1f, false);
@@ -53,8 +63,8 @@ public class Player implements Disposable {
         swordRight = load("dungeon/player/sword_right.png", 6, 160, 150, 56, 128, 0.31f, true);
         swordLeft.anim.setPlayMode(Animation.PlayMode.NORMAL);
         swordRight.anim.setPlayMode(Animation.PlayMode.NORMAL);
-        // head and shoulders of the first "walk down" frame (frame is 100x150 pixels)
-        portrait = new TextureRegion(walkDown.texture, 22, 28, 56, 56);
+        // head and shoulders of the first "walk down" frame (frame is 48x62 pixels)
+       portrait = new TextureRegion(walkDown.texture, 13, 13, 22, 22);
     }
 
     // ---- stats (HP, MP, money) ----
@@ -86,10 +96,32 @@ public class Player implements Disposable {
         return a;
     }
 
+    /** Draws the shadow image in code, so no extra PNG file is needed. */
+    private static Texture makeShadow() {
+        int w = 32, h = 12;
+        Pixmap p = new Pixmap(w, h, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        for (int py = 0; py < h; py++) {
+            for (int px = 0; px < w; px++) {
+                float dx = (px + 0.5f - w / 2f) / (w / 2f);
+                float dy = (py + 0.5f - h / 2f) / (h / 2f);
+                float d = dx * dx + dy * dy; // 0 at the centre, 1 at the edge of the oval
+                if (d >= 1f) continue;
+                p.setColor(0f, 0f, 0f, 0.45f * Math.min(1f, (1f - d) * 2f));
+                p.drawPixel(px, py);
+            }
+        }
+        Texture t = new Texture(p);
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        p.dispose();
+        return t;
+    }
+
     public void attack() {
         if (attacking || castTime > 0f) return;
         attacking = true;
         stateTime = 0f;
+        idleTime = 0f;
     }
 
     /** Short pause while a fireball is thrown. */
@@ -98,6 +130,7 @@ public class Player implements Disposable {
         castTime = 0.3f;
         moving = false;
         stateTime = 0f;
+        idleTime = 0f;
     }
 
     /** True while the sword swing or the fireball cast is playing. */
@@ -153,8 +186,10 @@ public class Player implements Disposable {
             float ny = y + dirY * SPEED * dt;
             if (canStand(map, x, ny)) y = ny;
             stateTime += dt;
+            idleTime = 0f;
         } else {
             stateTime = 0f;
+            idleTime += dt;
         }
     }
 
@@ -181,14 +216,40 @@ public class Player implements Disposable {
         }
     }
 
+    /** Pops up quickly when the sword swings, stays big, then shrinks back before the swing ends. */
+    private float attackGrow() {
+        if (!attacking) return 1f;
+        float left = currentSword().anim.getAnimationDuration() - stateTime;
+        float t = Math.min(stateTime / GROW_TIME, left / SHRINK_TIME);
+        t = Math.max(0f, Math.min(1f, t));
+        return 1f + (ATTACK_GROW - 1f) * t;
+    }
+
+    /** Brightness 1.0 -> (1 - DIM) -> 1.0 while standing still. The sprite never moves. */
+    private float idleTint() {
+        if (attacking || moving || castTime > 0f) return 1f;
+        float t = (1f - (float) Math.cos(idleTime * COLOR_BREATH_SPEED)) / 2f; // 0..1, starts at 0
+        return 1f - COLOR_BREATH_DIM * t;
+    }
+
     public void render(SpriteBatch batch) {
         Anim a = currentAnim();
         TextureRegion frame = a.anim.getKeyFrame(stateTime);
-        float w = a.cellW * a.scale;
-        float h = a.cellH * a.scale;
-        float drawX = x - a.anchorX * a.scale;
-        float drawY = y - (a.cellH - a.feetY) * a.scale;
+        float scale = a.scale * attackGrow();
+        float w = a.cellW * scale;
+        float h = a.cellH * scale;
+        float drawX = x - a.anchorX * scale;
+        float drawY = y - (a.cellH - a.feetY) * scale; // feet stay on the ground
+
+        // shadow first, so the character is drawn on top of it
+        float shadowScale = attackGrow();
+        float shadowW = 22f * shadowScale, shadowH = 8f * shadowScale;
+        batch.draw(shadow, x - shadowW / 2f, y - shadowH / 2f, shadowW, shadowH);
+
+        float tint = idleTint();
+        batch.setColor(tint, tint, tint, 1f);
         batch.draw(frame, drawX, drawY, w, h);
+        batch.setColor(1f, 1f, 1f, 1f);
     }
 
     @Override
@@ -196,5 +257,6 @@ public class Player implements Disposable {
         for (Anim a : new Anim[]{walkDown, walkUp, walkLeft, walkRight, swordLeft, swordRight}) {
             a.texture.dispose();
         }
+        shadow.dispose();
     }
 }
