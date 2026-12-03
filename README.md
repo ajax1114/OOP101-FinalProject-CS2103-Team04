@@ -1,9 +1,13 @@
+<p align="center">
+  <img src="ReadmeAnimation.gif" alt="Dungeonbound Battle Animation" width="600" />
+</p>
+
 # ⚔️ Dungeonbound: The Filipino Labyrinth
 
 > *Explore the maze. Fight the creatures of Philippine folklore. Learn their stories.*
 
-**🎮 Genre:** Dungeon crawler  |  **💻 Built with:** Java (libGDX)  |  **👤 Mode:** Single-player, offline\
-**📚 Course:** OOP 101  |  **👥 Team:** NPC (Team 4, CS-2103)
+**🎮 Genre:** Dungeon crawler &nbsp;|&nbsp; **💻 Built with:** Java (libGDX) &nbsp;|&nbsp; **👤 Mode:** Single-player, offline\
+**📚 Course:** OOP 101 &nbsp;|&nbsp; **👥 Team:** NPC (Team 4, CS-2103)
 
 ---
 
@@ -35,7 +39,7 @@ There are plenty of dungeon and fantasy games, but few are built around Filipino
 
 **👹 Folklore Enemies & Reinforcements** Each creature has its own walk, attack, and death animations, plus an alert warning window (`!`) before chasing and attacking. Defeated enemies in earlier stages return as hostile reinforcements in later chambers.
 
-**📖 Game Wiki (Bestiary**)Defeating a creature unlocks its card in the Bestiary so you can read its lore and stats.
+**📖 Game Wiki (Bestiary)** Defeating a creature unlocks its card in the Bestiary so you can read its lore and stats.
 
 | Card | Creature |
 | --- | --- |
@@ -95,7 +99,7 @@ Clone the repository and run the desktop application using the included Gradle w
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git
+git clone [https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git](https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git)
 cd OOP101-FinalProject-CS2103-Team04
 
 # 2. Run the game
@@ -152,6 +156,7 @@ OOP101-FinalProject-CS2103-Team04/
 ├── build.gradle
 ├── settings.gradle
 ├── gradle.properties
+├── ReadmeAnimation.gif
 └── README.md
 ```
 
