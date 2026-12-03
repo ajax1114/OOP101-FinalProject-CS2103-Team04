@@ -53,7 +53,8 @@ configure(subprojects) {
 
 subprojects {
   version = "$projectVersion"
-  ext.appName = 'Bestiary Wiki '
+  // No spaces — Gradle application startScripts breaks on Windows with spaces in applicationName
+  ext.appName = 'BestiaryWiki'
   repositories {
     mavenCentral()
     // You may want to remove the following line if you have errors downloading dependencies.
@@ -63,4 +64,4 @@ subprojects {
   }
 }
 
-eclipse.project.name = 'Bestiary Wiki ' + '-parent'
+eclipse.project.name = 'BestiaryWiki-parent'
