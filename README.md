@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ReadmeAnimation.gif" alt="Dungeonbound Battle Animation" width="600" />
+  <img src="assets/ReadmeAnimation.gif" alt="Dungeonbound Battle Animation" width="600" />
 </p>
 
 # ⚔️ Dungeonbound: The Filipino Labyrinth
