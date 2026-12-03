@@ -178,15 +178,11 @@ OOP101-FinalProject-CS2103-Team04/
 
 ## Team NPC
 
-| <img src="Charmaine.jpe" width="180" alt="Charmaine T. Argona" /> | <img src="Dhymple.jpe" width="180" alt="Dhymple Norshe F. Carandang" /> | <img src="Phoebe.jpe" width="180" alt="Phoebe Leonides M. Dolor" /> |
-| :---: | :---: | :---: |
-| **Charmaine T. Argona**<br>[@eniaxen](https://github.com/eniaxen) | **Dhymple Norshe F. Carandang**<br>[@ajax1114](https://github.com/ajax1114) | **Phoebe Leonides M. Dolor**<br>[@neonekiii](https://github.com/neonekiii) |
-
-| Member | Role |
-| --- | --- |
-| <img src="Charmaine.jpe" width="45" align="center" /> **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)) | Character Designer, Repository Manager, Programmer, Documentor |
-| <img src="Dhymple.jpe" width="45" align="center" /> **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
-| <img src="Phoebe.jpe" width="45" align="center" /> **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
+| Photo | Member | Role |
+| :---: | --- | --- |
+| <img src="Charmaine.jpe" width="120" alt="Charmaine T. Argona" /> | **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)) | Character Designer, Repository Manager, Programmer, Documentor |
+| <img src="Dhymple.jpe" width="120" alt="Dhymple Norshe F. Carandang" /> | **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
+| <img src="Phoebe.jpe" width="120" alt="Phoebe Leonides M. Dolor" /> | **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
 
 ---
 
