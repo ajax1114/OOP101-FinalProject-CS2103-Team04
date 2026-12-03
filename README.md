@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="assets/ReadmeAnimation.gif" alt="Dungeonbound Battle Animation" width="600" />
+</p>
+
 # ⚔️ Dungeonbound: The Filipino Labyrinth
 
 > *Explore the maze. Fight the creatures of Philippine folklore. Learn their stories.*
 
-**🎮 Genre:** Dungeon crawler &nbsp;|&nbsp; **💻 Built with:** Java (libGDX) &nbsp;|&nbsp; **👤 Mode:** Single-player, offline  
+**🎮 Genre:** Dungeon crawler &nbsp;|&nbsp; **💻 Built with:** Java (libGDX) &nbsp;|&nbsp; **👤 Mode:** Single-player, offline\
 **📚 Course:** OOP 101 &nbsp;|&nbsp; **👥 Team:** NPC (Team 4, CS-2103)
 
 ---
@@ -17,31 +21,40 @@ There are plenty of dungeon and fantasy games, but few are built around Filipino
 
 ## Who It's For
 
-| Player | What they get |
-|---|---|
-| **Casual gamers & fantasy fans** | A five-stage dungeon adventure with exploration, real-time combat, animated doors, and escalating enemy encounters. |
-| **Students & cultural enthusiasts** | An in-game Bestiary/Wiki and lore pages in English and Tagalog that introduce Filipino mythical creatures. |
+- **Casual gamers & fantasy fans** — A five-stage dungeon adventure with exploration, real-time combat, animated doors, and escalating enemy encounters.
+- **Students & cultural enthusiasts** — An in-game Bestiary/Wiki and lore pages in English and Tagalog that introduce Filipino mythical creatures.
 
 ---
 
 ## Features
 
-**🌐 Language Selection & Accounts**
-Choose between **Tagalog** and **English**, and log in or sign up so your Bestiary/Wiki unlocks and settings are saved per user.
+**🌐 Language Selection & Accounts** Choose between **Tagalog** and **English**, and log in or sign up so your Bestiary/Wiki unlocks and settings are saved per user.
 
-**🗺️ Five-Stage Folklore Dungeon**
-Explore the tilemap dungeon with wall/floor collision, floor traps, and interactive animated doors:
-1. **Tiyanak** — smallest starting chamber
-2. **Aswang** — upper hall
-3. **Tikbalang** — west middle chamber
-4. **Manananggal** — east middle chamber
-5. **Kapre** — large lower chamber
+**🗺️ Folklore Dungeon** A tutorial encounter introduces the **Tiyanak**. The main dungeon then progresses through four boss chambers with wall/floor collision, floor traps, and interactive animated doors:
 
-**👹 Folklore Enemies & Reinforcements**
-Each creature has its own walk, attack, and death animations, plus an alert warning window (`!`) before chasing and attacking. Defeated enemies in earlier stages return as hostile reinforcements in later chambers.
+1. **Aswang** — first chamber
+2. **Manananggal** — upper hall
+3. **Kapre** — large lower chamber
+4. **Tikbalang** — final chamber
 
-**📖 Game Wiki (Bestiary)**
-Defeating a creature unlocks its card in the Bestiary so you can read its lore and stats.
+**👹 Folklore Enemies & Reinforcements** Each creature has its own walk, attack, and death animations, plus an alert warning window (`!`) before chasing and attacking. Defeated enemies in earlier stages return as hostile reinforcements in later chambers.
+
+**📖 Game Wiki (Bestiary)** Defeating a creature unlocks its card in the Bestiary so you can read its lore and stats.
+
+| Card | Creature |
+| --- | --- |
+| 001 | Tiyanak |
+| 002 | Berberoka |
+| 003 | Balbal |
+| 004 | Amalanhig |
+| 005 | Aswang |
+| 006 | Manananggal |
+| 007 | Kapre |
+| 008 | Tikbalang |
+
+> The numbers are printed on the card art, so the Bestiary follows the printed order.
+
+**🖼️ Bestiary Atlas** Editable card and animation art is stored in `assets/wiki-src/`. The runtime loads the packed atlas under `assets/wiki/` (`wiki.atlas` and associated pages).
 
 ---
 
@@ -54,7 +67,7 @@ Language Select / Title Screen
 Start Menu (Play / Wiki / Settings / Exit)
       │
       ▼
-Loading Screen ──► Enter Dungeon (Stage 1: Tiyanak)
+Loading Screen ──► Tutorial (Tiyanak) ──► Main Dungeon (Aswang …)
       │
       ▼
 Battle Enemies ──► Unlock Wiki Entries ──► Open Doors (E)
@@ -63,7 +76,7 @@ Battle Enemies ──► Unlock Wiki Entries ──► Open Doors (E)
 Clear Stage ──► Next Chamber (+ returning reinforcements)
       │
       ▼
-All 5 Stages Cleared?
+All Bosses Cleared?
    │              │
   lose           win
    │              │
@@ -76,15 +89,17 @@ Game Over (R)   Dungeon Cleared (R)
 ## 🚀 How to Run the Game
 
 ### System Requirements
+
 - **Java Development Kit (JDK):** Version 17 or higher (Java 21/26 supported)
 - **Operating System:** Windows, macOS, or Linux
 
 ### Quick Start
+
 Clone the repository and run the desktop application using the included Gradle wrapper:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git
+git clone [https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git](https://github.com/neonekiii/OOP101-FinalProject-CS2103-Team04.git)
 cd OOP101-FinalProject-CS2103-Team04
 
 # 2. Run the game
@@ -98,7 +113,7 @@ cd OOP101-FinalProject-CS2103-Team04
 ### Controls (Mga Kontrol sa Laro)
 
 | Action | Keyboard | Mouse |
-|---|---|---|
+| --- | --- | --- |
 | **Movement (Galaw)** | `W`, `A`, `S`, `D` or `Arrow Keys` | — |
 | **Attack (Atake)** | `SPACE` (Sword swing) | — |
 | **Open Door (Buksan ang Pinto)** | `E` | — |
@@ -113,13 +128,35 @@ cd OOP101-FinalProject-CS2103-Team04
 
 ```
 OOP101-FinalProject-CS2103-Team04/
-├── assets/          # Game textures, tilemap, audio, fonts, UI, wiki, player & enemy atlases
-├── core/            # libGDX shared game logic, screens, UI, and audio management
-├── lwjgl3/          # Desktop launcher and packaging/atlas Gradle tasks
-├── gradle/          # Gradle wrapper files
+├── assets/
+│   ├── audio/              # BGM, SFX, ambience
+│   ├── fonts/              # Shared .ttf fonts
+│   ├── map/                # Active tilemap (map.json, tiles, DoorAnimation)
+│   ├── player/             # Player walk/sword strips + portrait
+│   ├── enemies/            # Boss atlas + small/
+│   ├── items/              # Consumables and weapons
+│   ├── projectiles/        # fireball.png, etc.
+│   ├── ui/                 # Menus, frames, story/, hud/
+│   ├── title/              # Title-screen art
+│   ├── wiki/               # Packed bestiary atlas (runtime)
+│   ├── wiki-src/           # Editable bestiary card and animation art
+│   └── _legacy/            # Old map.png / map_walkable (not used by active map)
+├── core/src/main/java/com/dungeonbound/game/
+│   ├── DungeonBound.java   # Application entry point
+│   ├── assets/             # Shared asset loading and disposal
+│   ├── screens/            # Menu, loading, gameplay, pause, and wiki screens
+│   ├── entities/           # Player, projectiles, and enemy types
+│   ├── ai/                 # Enemy behavior and movement patterns
+│   ├── world/              # Map, doors, collision, and stage configuration
+│   ├── ui/                 # HUD, inventory, controls, and interface components
+│   ├── story/              # Dialogue, quests, tutorial, and bestiary progress
+│   └── audio/              # Music and sound management
+├── lwjgl3/                 # Desktop launcher
+├── gradle/
 ├── build.gradle
 ├── settings.gradle
 ├── gradle.properties
+├── ReadmeAnimation.gif
 └── README.md
 ```
 
@@ -128,29 +165,31 @@ OOP101-FinalProject-CS2103-Team04/
 ## OOP Concepts
 
 | Concept | Where it applies |
-|---|---|
-| **Classes & Objects** | `DungeonBound`, `GameScreen`, `WikiCreature`, `AudioManager`, `Ui`, and runtime `Enemy`/`Door`/`Tile` instances. |
-| **Encapsulation** | Player HP, enemy stats, cooldowns, preferences, and wiki unlock progress (`WikiProgress`) are managed through dedicated methods. |
-| **Inheritance & Polymorphism** | Screens implement libGDX `Screen` / extend `ScreenAdapter` (`TitleScreen`, `StartMenuScreen`, `LoadingScreen`, `GameScreen`, `PauseMenuScreen`, `WikiMenuScreen`), each overriding `render()`, `resize()`, and `dispose()`. |
-| **Abstraction** | `AudioManager`, `Ui`, and `AssetManager` hide low-level resource loading and rendering details behind clean helpers. |
-| **Exception Handling** | Handles missing/invalid resources, preferences parsing, and crash logging during screen transitions. |
-| **Collections** | `List`, `Map`, and `Set` store map layers, tiles, doors, active enemies, reinforcements, and cached animations. |
+| --- | --- |
+| **Classes & Objects** | Core types such as `DungeonBound`, `GameScreen`, `Player`, `WikiCreature`, `AudioManager`, and `Ui`, along with runtime enemy, door, and tile instances. |
+| **Encapsulation** | Player health, enemy stats, cooldowns, user preferences, and wiki unlock progress are accessed through dedicated methods rather than exposed fields. |
+| **Inheritance & Polymorphism** | Screens implement the libGDX `Screen` interface or extend `ScreenAdapter` (`TitleScreen`, `StartMenuScreen`, `LoadingScreen`, `GameScreen`, `PauseMenuScreen`, `WikiMenuScreen`). Shared enemy behavior is expressed through `Enemy` and `RenderableActor`. |
+| **Abstraction** | `AudioManager`, `Ui`, `GameAssets`, `DungeonMap`, `CollisionSystem`, and `StageConfig` present higher-level APIs over resource loading, collision, and stage setup. |
+| **Separation of Concerns** | Source code is organized into packages by responsibility: `screens`, `entities`, `ai`, `world`, `ui`, `story`, `audio`, and `assets`. |
+| **Exception Handling** | Missing or invalid resources, preference parsing failures, and errors during screen transitions are handled without terminating the application unexpectedly. |
+| **Collections** | Lists, maps, and sets store map layers, tiles, doors, active enemies, reinforcements, and cached animations. |
 
 ---
 
 ## Team NPC
 
-| Member | Role |
-|---|---|
-| **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)) | Character Designer, Repository Manager, Programmer, Documentor |
-| **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
-| **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
+| Photo | Member | Role |
+| :---: | --- | --- |
+| <img src="assets/Charmaine.jpe" width="120" alt="Charmaine T. Argona" /> | **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)) | Character Designer, Repository Manager, Programmer, Documentor |
+| <img src="assets/Dhymple.jpe" width="120" alt="Dhymple Norshe F. Carandang" /> | **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
+| <img src="assets/Phoebe.jpe" width="120" alt="Phoebe Leonides M. Dolor" /> | **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
 
 ---
 
 ## 🛡️ Intellectual Property & Assets Notice
 
 All original pixel art, character animations, folklore monster cards, UI layouts, and audio design in this repository were created specifically for **DungeonBound** (OOP101 Final Project, CS2103 Team 04).
+
 - **GUI, Item Designs, Wiki Cards & Sound Effects:** Created and owned by **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)).
 - **Character Designs:** Created and owned by **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)).
 - **Enemy Designs & 2D Backgrounds:** Created and owned by **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)).
