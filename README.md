@@ -181,8 +181,8 @@ OOP101-FinalProject-CS2103-Team04/
 | Photo | Member | Role |
 | :---: | --- | --- |
 | <img src="assets/Charmaine.jpe" width="120" alt="Charmaine T. Argona" /> | **Charmaine T. Argona** ([@eniaxen](https://github.com/eniaxen)) | Character Designer, Repository Manager, Programmer, Documentor |
-| <img src="Dhymple.jpe" width="120" alt="Dhymple Norshe F. Carandang" /> | **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
-| <img src="Phoebe.jpe" width="120" alt="Phoebe Leonides M. Dolor" /> | **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
+| <img src="assets/Dhymple.jpe" width="120" alt="Dhymple Norshe F. Carandang" /> | **Dhymple Norshe F. Carandang** ([@ajax1114](https://github.com/ajax1114)) | Enemy Designer, 2D Background Artist, Programmer, Documentor |
+| <img src="assets/Phoebe.jpe" width="120" alt="Phoebe Leonides M. Dolor" /> | **Phoebe Leonides M. Dolor** ([@neonekiii](https://github.com/neonekiii)) | GUI & Item Designer, Programmer, Documentor |
 
 ---
 
