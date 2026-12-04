@@ -1,6 +1,7 @@
 package com.dungeonbound.game.screens;
 
 import com.dungeonbound.game.database.DatabaseManager;
+import com.dungeonbound.game.story.WikiProgress;
 import com.badlogic.gdx.Application.ApplicationType;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
@@ -381,6 +382,7 @@ public class LoginScreen implements Screen {
 
     private void onLoginSuccess() {
     setLoading(false);
+    WikiProgress.setUser(inputUsername.getText().trim());
     game.setScreen(new StartMenuScreen(game));
 }
 

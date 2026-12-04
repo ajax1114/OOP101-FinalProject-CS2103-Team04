@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.Base64;
 
+
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
@@ -31,6 +32,7 @@ public final class DatabaseManager {
     private static final int HASH_BITS = 256;
     private static final int SALT_BYTES = 16;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static volatile String activeUsername;
 
     private DatabaseManager() {
     }
@@ -82,6 +84,24 @@ public final class DatabaseManager {
                 "login_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
                 "status TEXT NOT NULL CHECK(status IN ('SUCCESS', 'FAILED')), " +
                 "FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE SET NULL" +
+                ")"
+            );
+
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS player_progress (" +
+                "username TEXT PRIMARY KEY COLLATE NOCASE, " +
+                "progress_json TEXT NOT NULL, " +
+                "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                "FOREIGN KEY(username) REFERENCES users(username) ON DELETE CASCADE" +
+                ")"
+            );
+
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS tutorial_progress (" +
+                "username TEXT PRIMARY KEY COLLATE NOCASE, " +
+                "completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)), " +
+                "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                "FOREIGN KEY(username) REFERENCES users(username) ON DELETE CASCADE" +
                 ")"
             );
 
@@ -186,6 +206,7 @@ public final class DatabaseManager {
                 connection.commit();
 
                 if (valid) {
+                    activeUsername = cleanUsername;
                     return new LoginResult(true, "Login successful.");
                 }
                 return new LoginResult(false, "Invalid username or password.");
@@ -194,6 +215,91 @@ public final class DatabaseManager {
             e.printStackTrace();
             return new LoginResult(false,
                 "Could not connect to the local database. Please try again.");
+        }
+    }
+
+
+    /** Username belonging to the account that most recently logged in. */
+    public static String getActiveUsername() { return activeUsername; }
+
+    /** Saves the current account's game progress as JSON in SQLite. Call from a background thread. */
+    public static boolean savePlayerProgress(String progressJson) {
+        String username = activeUsername;
+        if (username == null || username.trim().isEmpty() || progressJson == null) return false;
+        try {
+            initialize();
+            try (Connection connection = openConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO player_progress(username, progress_json, updated_at) VALUES(?, ?, CURRENT_TIMESTAMP) " +
+                     "ON CONFLICT(username) DO UPDATE SET progress_json = excluded.progress_json, updated_at = CURRENT_TIMESTAMP")) {
+                statement.setString(1, username);
+                statement.setString(2, progressJson);
+                statement.executeUpdate();
+            }
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /** Loads the current account's saved game progress. Call from a background thread. */
+    public static String loadPlayerProgress() {
+        String username = activeUsername;
+        if (username == null || username.trim().isEmpty()) return null;
+        try {
+            initialize();
+            try (Connection connection = openConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                     "SELECT progress_json FROM player_progress WHERE username = ?")) {
+                statement.setString(1, username);
+                try (ResultSet result = statement.executeQuery()) {
+                    return result.next() ? result.getString("progress_json") : null;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /** Records tutorial completion independently from the frequently autosaved game state. */
+    public static boolean markTutorialCompleted() {
+        String username = activeUsername;
+        if (username == null || username.trim().isEmpty()) return false;
+        try {
+            initialize();
+            try (Connection connection = openConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO tutorial_progress(username, completed, updated_at) VALUES(?, 1, CURRENT_TIMESTAMP) " +
+                     "ON CONFLICT(username) DO UPDATE SET completed = 1, updated_at = CURRENT_TIMESTAMP")) {
+                statement.setString(1, username);
+                statement.executeUpdate();
+            }
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /** Returns whether the currently logged-in account has completed the tutorial. */
+    public static boolean isTutorialCompleted() {
+        String username = activeUsername;
+        if (username == null || username.trim().isEmpty()) return false;
+        try {
+            initialize();
+            try (Connection connection = openConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                     "SELECT completed FROM tutorial_progress WHERE username = ?")) {
+                statement.setString(1, username);
+                try (ResultSet result = statement.executeQuery()) {
+                    return result.next() && result.getInt("completed") == 1;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
         }
     }
 
